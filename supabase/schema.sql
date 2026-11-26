@@ -56,6 +56,7 @@ create index if not exists idx_daily_status_date_room
 create or replace function public.set_daily_status_updated_at()
 returns trigger
 language plpgsql
+set search_path = ''
 as $$
 begin
   new.updated_at = now();
@@ -86,10 +87,14 @@ begin
 end
 $$;
 
--- 4. Row Level Security (RLS)
+-- 4. Permissões da Data API & Row Level Security (RLS)
 -- Observação: O acesso ao painel é protegido pelo PIN compartilhado da recepção
 -- (VITE_APP_PIN). As políticas abaixo permitem leitura dos quartos e leitura/escrita
--- do status diário pela chave anônima do frontend da recepção.
+-- do status diário pela chave pública do frontend da recepção.
+grant usage on schema public to anon, authenticated;
+grant select on table public.rooms to anon, authenticated;
+grant select, insert, update, delete on table public.daily_status to anon, authenticated;
+
 alter table public.rooms enable row level security;
 alter table public.daily_status enable row level security;
 

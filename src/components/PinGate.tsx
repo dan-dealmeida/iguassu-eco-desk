@@ -61,7 +61,7 @@ export function PinGate({ onUnlock }: PinGateProps) {
       return
     }
 
-    setErrorMessage('PIN incorreto. Verifique com a equipe da recepção.')
+    setErrorMessage('Senha incorreta. Verifique com a equipe da recepção.')
     setInputPin('')
   }
 
@@ -91,21 +91,20 @@ export function PinGate({ onUnlock }: PinGateProps) {
               className="flex items-center gap-1.5 text-sm font-semibold text-stone-700 mb-2"
             >
               <Lock className="h-4 w-4 text-emerald-700" />
-              PIN de Acesso da Recepção
+              Senha de Acesso da Recepção
             </label>
             <input
               id="reception-pin"
               type="password"
-              inputMode="numeric"
-              autoComplete="off"
+              autoComplete="current-password"
               autoFocus
               value={inputPin}
               onChange={(e) => {
                 setInputPin(e.target.value)
                 if (errorMessage) setErrorMessage(null)
               }}
-              placeholder="Digite o PIN compartilhado"
-              className="w-full rounded-xl border border-stone-300 bg-stone-50 px-4 py-3 text-center text-lg font-semibold tracking-[0.3em] text-stone-900 placeholder:tracking-normal placeholder:text-sm placeholder:font-normal focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
+              placeholder="Digite a senha da recepção"
+              className="w-full rounded-xl border border-stone-300 bg-stone-50 px-4 py-3 text-center text-base font-semibold tracking-wider text-stone-900 placeholder:tracking-normal placeholder:text-sm placeholder:font-normal focus:border-emerald-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
             />
           </div>
 

@@ -1,0 +1,130 @@
+-- ============================================================================
+-- Iguassu Eco Hostel — Schema Supabase (PostgreSQL + Realtime + RLS)
+-- ============================================================================
+-- Execute este script completo no SQL Editor do seu projeto Supabase.
+-- Ele é idempotente: pode ser executado novamente com segurança.
+-- ============================================================================
+
+-- 1. Tabela de Quartos (01 a 27)
+create table if not exists public.rooms (
+  id smallint primary key check (id between 1 and 27),
+  room_number text not null unique,
+  group_name text null,
+  sort_order smallint not null unique
+);
+
+comment on table public.rooms is 'Cadastro fixo dos 27 quartos do Iguassu Eco Hostel (15-17: Casinha da Vovó).';
+
+-- Pré-popula os 27 quartos, destacando 15, 16 e 17 como "Casinha da Vovó"
+insert into public.rooms (id, room_number, group_name, sort_order)
+select
+  n::smallint as id,
+  lpad(n::text, 2, '0') as room_number,
+  case
+    when n between 15 and 17 then 'Casinha da Vovó'
+    else null
+  end as group_name,
+  n::smallint as sort_order
+from generate_series(1, 27) as n
+on conflict (id) do update
+set
+  room_number = excluded.room_number,
+  group_name  = excluded.group_name,
+  sort_order  = excluded.sort_order;
+
+-- 2. Tabela de Status Diário dos Quartos
+create table if not exists public.daily_status (
+  id uuid primary key default gen_random_uuid(),
+  room_id smallint not null references public.rooms(id) on delete cascade,
+  status_date date not null,
+  scenario text not null default 'vacant'
+    check (scenario in ('stayover', 'checkout', 'turnover', 'checkin', 'vacant', 'blocked')),
+  towels smallint not null default 0 check (towels >= 0 and towels <= 30),
+  guests_count smallint not null default 0 check (guests_count >= 0 and guests_count <= 30),
+  blocked_reason text not null default '',
+  notes text not null default '',
+  updated_at timestamptz not null default now(),
+  constraint daily_status_room_date_unique unique (room_id, status_date)
+);
+
+comment on table public.daily_status is 'Status operacional diário de cada quarto para a recepção e planilha de limpeza.';
+
+create index if not exists idx_daily_status_date_room
+  on public.daily_status (status_date, room_id);
+
+-- Trigger para manter updated_at sempre atualizado
+create or replace function public.set_daily_status_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_daily_status_updated_at on public.daily_status;
+create trigger trg_daily_status_updated_at
+  before update on public.daily_status
+  for each row
+  execute function public.set_daily_status_updated_at();
+
+-- 3. Ativar Supabase Realtime na tabela daily_status
+alter table public.daily_status replica identity full;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'daily_status'
+  ) then
+    alter publication supabase_realtime add table public.daily_status;
+  end if;
+end
+$$;
+
+-- 4. Row Level Security (RLS)
+-- Observação: O acesso ao painel é protegido pelo PIN compartilhado da recepção
+-- (VITE_APP_PIN). As políticas abaixo permitem leitura dos quartos e leitura/escrita
+-- do status diário pela chave anônima do frontend da recepção.
+alter table public.rooms enable row level security;
+alter table public.daily_status enable row level security;
+
+drop policy if exists "rooms_select_all" on public.rooms;
+create policy "rooms_select_all"
+  on public.rooms
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "daily_status_select_all" on public.daily_status;
+create policy "daily_status_select_all"
+  on public.daily_status
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "daily_status_insert_all" on public.daily_status;
+create policy "daily_status_insert_all"
+  on public.daily_status
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists "daily_status_update_all" on public.daily_status;
+create policy "daily_status_update_all"
+  on public.daily_status
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "daily_status_delete_all" on public.daily_status;
+create policy "daily_status_delete_all"
+  on public.daily_status
+  for delete
+  to anon, authenticated
+  using (true);

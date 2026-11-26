@@ -1,0 +1,533 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertCircle, CheckCircle2, Home, Info } from 'lucide-react'
+import { ConfirmRolloverModal } from './components/ConfirmRolloverModal'
+import { HeaderBar, type ViewMode } from './components/HeaderBar'
+import { PinGate, clearPinUnlock, isPinUnlocked } from './components/PinGate'
+import { RoomCard } from './components/RoomCard'
+import { RoomTable } from './components/RoomTable'
+import { SummaryBar, type QuickFilter } from './components/SummaryBar'
+import { isSupabaseConfigured } from './lib/supabase'
+import {
+  fetchDailyStatuses,
+  fetchRooms,
+  subscribeToDailyStatus,
+  upsertDailyStatus,
+  upsertManyDailyStatuses,
+} from './services/roomStatusService'
+import {
+  CASINHA_DA_VOVO_GROUP,
+  DEFAULT_ROOMS,
+  computeDailySummary,
+  computeNextDayFromPrevious,
+  createDefaultStatus,
+  normalizeStatusForScenario,
+  type DailyStatus,
+  type DailyStatusPatch,
+  type Room,
+  type RoomScenario,
+  type RoomWithStatus,
+  type SyncState,
+} from './types/hostel'
+import { formatBrDate, getTodayIso, shiftIsoDate } from './utils/date'
+import { generateHousekeepingPdf } from './utils/pdfGenerator'
+
+interface ToastMessage {
+  id: number
+  type: 'success' | 'error' | 'info'
+  text: string
+}
+
+export default function App() {
+  const [unlocked, setUnlocked] = useState<boolean>(() => isPinUnlocked())
+  const [selectedDate, setSelectedDate] = useState<string>(() => getTodayIso())
+  const [rooms, setRooms] = useState<Room[]>(DEFAULT_ROOMS)
+  const [statusMap, setStatusMap] = useState<Record<number, DailyStatus>>({})
+  const [syncState, setSyncState] = useState<SyncState>(
+    isSupabaseConfigured ? 'loading' : 'local',
+  )
+  const [realtimeConnected, setRealtimeConnected] = useState(false)
+  const [savingRoomIds, setSavingRoomIds] = useState<Set<number>>(new Set())
+  const [isCopyingPrevious, setIsCopyingPrevious] = useState(false)
+  const [showRolloverModal, setShowRolloverModal] = useState(false)
+  const [viewMode, setViewMode] = useState<ViewMode>('grid')
+  const [activeFilter, setActiveFilter] = useState<QuickFilter>('all')
+  const [toast, setToast] = useState<ToastMessage | null>(null)
+
+  // Timers de debounce por quarto para edição de texto sem sobrecarregar o banco
+  const debounceTimersRef = useRef<Map<number, number>>(new Map())
+  // Guarda quartos que possuem escrita local pendente para evitar sobrescrita por echo do Realtime
+  const pendingLocalWritesRef = useRef<Map<number, number>>(new Map())
+  const statusMapRef = useRef<Record<number, DailyStatus>>(statusMap)
+  statusMapRef.current = statusMap
+
+  const showToast = useCallback((type: ToastMessage['type'], text: string) => {
+    const id = Date.now()
+    setToast({ id, type, text })
+    window.setTimeout(() => {
+      setToast((prev) => (prev?.id === id ? null : prev))
+    }, 4000)
+  }, [])
+
+  // Carrega a lista fixa dos 27 quartos (01–27)
+  useEffect(() => {
+    if (!unlocked) return
+    let active = true
+
+    fetchRooms()
+      .then((loadedRooms) => {
+        if (active) setRooms(loadedRooms)
+      })
+      .catch((err: Error) => {
+        if (active) showToast('error', err.message)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [unlocked, showToast])
+
+  // Carrega o status diário da data selecionada
+  const loadDayStatuses = useCallback(async (dateIso: string) => {
+    setSyncState(isSupabaseConfigured ? 'loading' : 'local')
+    try {
+      const map = await fetchDailyStatuses(dateIso)
+      setStatusMap(map)
+      setSyncState(isSupabaseConfigured ? 'synced' : 'local')
+    } catch (err) {
+      setSyncState('error')
+      showToast(
+        'error',
+        err instanceof Error ? err.message : 'Falha ao carregar os dados do dia.',
+      )
+    }
+  }, [showToast])
+
+  useEffect(() => {
+    if (!unlocked) return
+
+    // Limpa timers pendentes ao trocar de data
+    debounceTimersRef.current.forEach((timerId) => window.clearTimeout(timerId))
+    debounceTimersRef.current.clear()
+    pendingLocalWritesRef.current.clear()
+
+    void loadDayStatuses(selectedDate)
+
+    const unsubscribe = subscribeToDailyStatus(selectedDate, {
+      onUpsert: (incoming) => {
+        // Se houver digitação em debounce local para este quarto, aguarda o salvamento local concluir
+        if (debounceTimersRef.current.has(incoming.room_id)) return
+        const lastWrite = pendingLocalWritesRef.current.get(incoming.room_id)
+        if (lastWrite && Date.now() - lastWrite < 400) return
+
+        setStatusMap((prev) => ({
+          ...prev,
+          [incoming.room_id]: incoming,
+        }))
+      },
+      onDelete: (roomId, fallback) => {
+        setStatusMap((prev) => ({
+          ...prev,
+          [roomId]: fallback,
+        }))
+      },
+      onConnectionChange: (connected) => {
+        setRealtimeConnected(connected)
+      },
+    })
+
+    return () => {
+      unsubscribe()
+    }
+  }, [unlocked, selectedDate, loadDayStatuses])
+
+  const persistRoomStatus = useCallback(
+    async (nextStatus: DailyStatus) => {
+      const roomId = nextStatus.room_id
+      pendingLocalWritesRef.current.set(roomId, Date.now())
+      setSavingRoomIds((prev) => new Set(prev).add(roomId))
+      if (isSupabaseConfigured) setSyncState('saving')
+
+      try {
+        const saved = await upsertDailyStatus(nextStatus)
+        setStatusMap((prev) => {
+          // Apenas atualiza se ainda estivermos na mesma data e sem novo debounce aberto
+          if (debounceTimersRef.current.has(roomId)) return prev
+          return {
+            ...prev,
+            [roomId]: saved,
+          }
+        })
+        setSyncState(isSupabaseConfigured ? 'synced' : 'local')
+      } catch (err) {
+        setSyncState('error')
+        showToast(
+          'error',
+          err instanceof Error ? err.message : 'Erro ao salvar alteração.',
+        )
+      } finally {
+        setSavingRoomIds((prev) => {
+          const next = new Set(prev)
+          next.delete(roomId)
+          return next
+        })
+      }
+    },
+    [showToast],
+  )
+
+  const schedulePersist = useCallback(
+    (nextStatus: DailyStatus, immediate: boolean) => {
+      const roomId = nextStatus.room_id
+      const existingTimer = debounceTimersRef.current.get(roomId)
+      if (existingTimer) {
+        window.clearTimeout(existingTimer)
+        debounceTimersRef.current.delete(roomId)
+      }
+
+      if (immediate) {
+        void persistRoomStatus(nextStatus)
+        return
+      }
+
+      const timerId = window.setTimeout(() => {
+        debounceTimersRef.current.delete(roomId)
+        void persistRoomStatus(nextStatus)
+      }, 400)
+
+      debounceTimersRef.current.set(roomId, timerId)
+    },
+    [persistRoomStatus],
+  )
+
+  const handleScenarioChange = useCallback(
+    (roomId: number, nextScenario: RoomScenario) => {
+      const current =
+        statusMapRef.current[roomId] ?? createDefaultStatus(roomId, selectedDate)
+      const updated = normalizeStatusForScenario(current, nextScenario)
+
+      setStatusMap((prev) => ({
+        ...prev,
+        [roomId]: updated,
+      }))
+      schedulePersist(updated, true)
+    },
+    [selectedDate, schedulePersist],
+  )
+
+  const handlePatchChange = useCallback(
+    (roomId: number, patch: DailyStatusPatch, immediate = false) => {
+      const current =
+        statusMapRef.current[roomId] ?? createDefaultStatus(roomId, selectedDate)
+      const updated: DailyStatus = {
+        ...current,
+        ...patch,
+      }
+
+      setStatusMap((prev) => ({
+        ...prev,
+        [roomId]: updated,
+      }))
+      schedulePersist(updated, immediate)
+    },
+    [selectedDate, schedulePersist],
+  )
+
+  const roomsWithStatus: RoomWithStatus[] = useMemo(() => {
+    return rooms.map((room) => ({
+      room,
+      status: statusMap[room.id] ?? createDefaultStatus(room.id, selectedDate),
+    }))
+  }, [rooms, statusMap, selectedDate])
+
+  const summary = useMemo(
+    () => computeDailySummary(roomsWithStatus),
+    [roomsWithStatus],
+  )
+
+  const filteredRooms = useMemo(() => {
+    if (activeFilter === 'all') return roomsWithStatus
+    return roomsWithStatus.filter(({ status }) => {
+      switch (activeFilter) {
+        case 'cleaning':
+          return status.scenario === 'checkout' || status.scenario === 'turnover'
+        case 'arrivals':
+          return status.scenario === 'checkin' || status.scenario === 'turnover'
+        case 'stayover':
+          return status.scenario === 'stayover'
+        case 'revision':
+          return status.scenario === 'vacant' || status.scenario === 'checkin'
+        case 'blocked':
+          return status.scenario === 'blocked'
+        default:
+          return true
+      }
+    })
+  }, [roomsWithStatus, activeFilter])
+
+  const hasExistingDayEdits = useMemo(() => {
+    return roomsWithStatus.some(
+      ({ status }) =>
+        status.scenario !== 'vacant' ||
+        status.notes.trim().length > 0 ||
+        status.blocked_reason.trim().length > 0,
+    )
+  }, [roomsWithStatus])
+
+  const previousDate = useMemo(() => shiftIsoDate(selectedDate, -1), [selectedDate])
+
+  const executeCopyPreviousDay = useCallback(async () => {
+    setShowRolloverModal(false)
+    setIsCopyingPrevious(true)
+    if (isSupabaseConfigured) setSyncState('saving')
+
+    try {
+      const prevDayMap = await fetchDailyStatuses(previousDate)
+      const hasAnyPreviousData = Object.keys(prevDayMap).length > 0
+
+      if (!hasAnyPreviousData) {
+        showToast(
+          'info',
+          `Nenhum registro encontrado em ${formatBrDate(previousDate)} para copiar.`,
+        )
+        setSyncState(isSupabaseConfigured ? 'synced' : 'local')
+        return
+      }
+
+      const { statuses, stayoverCount, blockedCount } = computeNextDayFromPrevious(
+        rooms,
+        prevDayMap,
+        selectedDate,
+      )
+
+      const savedList = await upsertManyDailyStatuses(statuses)
+      const nextMap: Record<number, DailyStatus> = {}
+      for (const item of savedList) {
+        nextMap[item.room_id] = item
+      }
+      setStatusMap(nextMap)
+      setSyncState(isSupabaseConfigured ? 'synced' : 'local')
+
+      const blockedMsg = blockedCount > 0 ? ` e ${blockedCount} bloqueado(s)` : ''
+      showToast(
+        'success',
+        `Dia virado com sucesso: ${stayoverCount} quarto(s) em Hóspede${blockedMsg}.`,
+      )
+    } catch (err) {
+      setSyncState('error')
+      showToast(
+        'error',
+        err instanceof Error ? err.message : 'Erro ao copiar o dia anterior.',
+      )
+    } finally {
+      setIsCopyingPrevious(false)
+    }
+  }, [previousDate, rooms, selectedDate, showToast])
+
+  const handleGeneratePdf = useCallback(() => {
+    try {
+      generateHousekeepingPdf(selectedDate, roomsWithStatus)
+      showToast(
+        'success',
+        `PDF da limpeza (${formatBrDate(selectedDate)}) baixado com sucesso.`,
+      )
+    } catch (err) {
+      showToast(
+        'error',
+        err instanceof Error ? err.message : 'Não foi possível gerar o PDF.',
+      )
+    }
+  }, [selectedDate, roomsWithStatus, showToast])
+
+  const handleLock = () => {
+    clearPinUnlock()
+    setUnlocked(false)
+  }
+
+  if (!unlocked) {
+    return <PinGate onUnlock={() => setUnlocked(true)} />
+  }
+
+  // Separa visualmente: Quartos 01–14, Casinha da Vovó (15–17) e Quartos 18–27 no modo Grade
+  const roomsBeforeCasinha = filteredRooms.filter(({ room }) => room.id < 15)
+  const roomsCasinha = filteredRooms.filter(
+    ({ room }) => room.group_name === CASINHA_DA_VOVO_GROUP,
+  )
+  const roomsAfterCasinha = filteredRooms.filter(({ room }) => room.id > 17)
+
+  return (
+    <div className="min-h-screen bg-stone-100 flex flex-col">
+      <HeaderBar
+        selectedDate={selectedDate}
+        onDateChange={setSelectedDate}
+        onShiftDate={(delta) => setSelectedDate((prev) => shiftIsoDate(prev, delta))}
+        onCopyPreviousDay={() => setShowRolloverModal(true)}
+        isCopyingPrevious={isCopyingPrevious}
+        onGeneratePdf={handleGeneratePdf}
+        syncState={syncState}
+        realtimeConnected={realtimeConnected}
+        isSupabaseMode={isSupabaseConfigured}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        onLock={handleLock}
+        onRetryLoad={() => void loadDayStatuses(selectedDate)}
+      />
+
+      <main className="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-5 py-3.5 space-y-3.5">
+        {!isSupabaseConfigured && (
+          <div className="flex items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-xs text-amber-950">
+            <Info className="h-4 w-4 text-amber-700 shrink-0" />
+            <span>
+              <strong>Modo demonstração local:</strong> os dados estão sendo salvos neste
+              navegador. Configure <code className="font-mono">VITE_SUPABASE_URL</code> e{' '}
+              <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> no arquivo{' '}
+              <code className="font-mono">.env</code> para sincronização em tempo real entre
+              os computadores da recepção.
+            </span>
+          </div>
+        )}
+
+        <SummaryBar
+          summary={summary}
+          activeFilter={activeFilter}
+          onFilterChange={setActiveFilter}
+        />
+
+        {activeFilter !== 'all' && (
+          <div className="flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs text-emerald-900">
+            <span>
+              Exibindo <strong>{filteredRooms.length}</strong> de 27 quartos com o filtro
+              ativo.
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveFilter('all')}
+              className="font-semibold underline hover:text-emerald-700 cursor-pointer"
+            >
+              Mostrar todos os 27 quartos
+            </button>
+          </div>
+        )}
+
+        {filteredRooms.length === 0 ? (
+          <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
+            Nenhum quarto corresponde ao filtro selecionado para{' '}
+            <strong>{formatBrDate(selectedDate)}</strong>.
+          </div>
+        ) : viewMode === 'table' ? (
+          <RoomTable
+            items={filteredRooms}
+            savingRoomIds={savingRoomIds}
+            onScenarioChange={handleScenarioChange}
+            onPatchChange={handlePatchChange}
+          />
+        ) : (
+          <div className="space-y-3.5">
+            {/* Quartos 01 a 14 */}
+            {roomsBeforeCasinha.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7 gap-2.5">
+                {roomsBeforeCasinha.map(({ room, status }) => (
+                  <RoomCard
+                    key={room.id}
+                    room={room}
+                    status={status}
+                    isSaving={savingRoomIds.has(room.id)}
+                    onScenarioChange={handleScenarioChange}
+                    onPatchChange={handlePatchChange}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Unidade Especial: Casinha da Vovó (Quartos 15, 16 e 17) */}
+            {roomsCasinha.length > 0 && (
+              <section className="rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-3 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                  <div className="flex items-center gap-2">
+                    <div className="h-7 w-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-2xs">
+                      <Home className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h2 className="text-xs sm:text-sm font-bold text-amber-950 leading-tight">
+                        Casinha da Vovó
+                      </h2>
+                      <p className="text-[11px] text-amber-800">
+                        Mesma unidade física (Quartos 15, 16 e 17) · Controle individual por
+                        quarto
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded-full bg-amber-200/90 border border-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950">
+                    Quartos 15 · 16 · 17
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {roomsCasinha.map(({ room, status }) => (
+                    <RoomCard
+                      key={room.id}
+                      room={room}
+                      status={status}
+                      isSaving={savingRoomIds.has(room.id)}
+                      onScenarioChange={handleScenarioChange}
+                      onPatchChange={handlePatchChange}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Quartos 18 a 27 */}
+            {roomsAfterCasinha.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7 gap-2.5">
+                {roomsAfterCasinha.map(({ room, status }) => (
+                  <RoomCard
+                    key={room.id}
+                    room={room}
+                    status={status}
+                    isSaving={savingRoomIds.has(room.id)}
+                    onScenarioChange={handleScenarioChange}
+                    onPatchChange={handlePatchChange}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+
+      {showRolloverModal && (
+        <ConfirmRolloverModal
+          sourceDate={previousDate}
+          targetDate={selectedDate}
+          hasExistingChanges={hasExistingDayEdits}
+          onConfirm={() => void executeCopyPreviousDay()}
+          onCancel={() => setShowRolloverModal(false)}
+        />
+      )}
+
+      {/* Toast discreto */}
+      {toast && (
+        <div className="fixed bottom-4 right-4 z-50 max-w-sm">
+          <div
+            className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-lg ${
+              toast.type === 'success'
+                ? 'bg-emerald-900 border-emerald-700 text-white'
+                : toast.type === 'error'
+                  ? 'bg-rose-900 border-rose-700 text-white'
+                  : 'bg-stone-900 border-stone-700 text-white'
+            }`}
+          >
+            {toast.type === 'success' ? (
+              <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />
+            ) : toast.type === 'error' ? (
+              <AlertCircle className="h-4 w-4 text-rose-300 shrink-0" />
+            ) : (
+              <Info className="h-4 w-4 text-sky-300 shrink-0" />
+            )}
+            <span>{toast.text}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

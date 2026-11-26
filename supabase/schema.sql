@@ -43,9 +43,20 @@ create table if not exists public.daily_status (
   guests_count smallint not null default 0 check (guests_count >= 0 and guests_count <= 30),
   blocked_reason text not null default '',
   notes text not null default '',
+  checkout_done boolean not null default false,
+  checkin_done boolean not null default false,
+  checkout_notes text not null default '',
+  checkin_notes text not null default '',
   updated_at timestamptz not null default now(),
   constraint daily_status_room_date_unique unique (room_id, status_date)
 );
+
+-- Garante migração idempotente caso a tabela já exista sem os campos de checklist
+alter table public.daily_status
+  add column if not exists checkout_done boolean not null default false,
+  add column if not exists checkin_done boolean not null default false,
+  add column if not exists checkout_notes text not null default '',
+  add column if not exists checkin_notes text not null default '';
 
 comment on table public.daily_status is 'Status operacional diário de cada quarto para a recepção e planilha de limpeza.';
 

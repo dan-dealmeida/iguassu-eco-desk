@@ -22,11 +22,26 @@ export interface DailyStatus {
   guests_count: number
   blocked_reason: string
   notes: string
+  checkout_done: boolean
+  checkin_done: boolean
+  checkout_notes: string
+  checkin_notes: string
   updated_at?: string
 }
 
 export type DailyStatusPatch = Partial<
-  Pick<DailyStatus, 'scenario' | 'towels' | 'guests_count' | 'blocked_reason' | 'notes'>
+  Pick<
+    DailyStatus,
+    | 'scenario'
+    | 'towels'
+    | 'guests_count'
+    | 'blocked_reason'
+    | 'notes'
+    | 'checkout_done'
+    | 'checkin_done'
+    | 'checkout_notes'
+    | 'checkin_notes'
+  >
 >
 
 export interface RoomWithStatus {
@@ -42,6 +57,15 @@ export interface DailySummary {
   arrivalGuests: number
   stayoverRooms: number
   blockedRooms: number
+}
+
+export interface ChecklistSummary {
+  checkoutTotal: number
+  checkoutDone: number
+  checkinTotal: number
+  checkinDone: number
+  checkinGuestsTotal: number
+  checkinGuestsDone: number
 }
 
 export type SyncState =
@@ -175,6 +199,14 @@ export const DEFAULT_ROOMS: Room[] = Array.from({ length: 27 }, (_, index) => {
   }
 })
 
+export function hasCheckoutScenario(scenario: RoomScenario): boolean {
+  return scenario === 'checkout' || scenario === 'turnover'
+}
+
+export function hasCheckinScenario(scenario: RoomScenario): boolean {
+  return scenario === 'checkin' || scenario === 'turnover'
+}
+
 export function createDefaultStatus(roomId: number, statusDate: string): DailyStatus {
   return {
     room_id: roomId,
@@ -184,6 +216,10 @@ export function createDefaultStatus(roomId: number, statusDate: string): DailySt
     guests_count: 0,
     blocked_reason: '',
     notes: '',
+    checkout_done: false,
+    checkin_done: false,
+    checkout_notes: '',
+    checkin_notes: '',
   }
 }
 
@@ -195,6 +231,8 @@ export function normalizeStatusForScenario(
   const nextTowels = meta.requiresTowels ? Math.max(1, current.towels || 2) : 0
   const nextGuests = meta.requiresGuests ? Math.max(1, current.guests_count || 2) : 0
   const nextBlockedReason = meta.hasBlockedReason ? current.blocked_reason : ''
+  const keepCheckout = hasCheckoutScenario(nextScenario)
+  const keepCheckin = hasCheckinScenario(nextScenario)
 
   return {
     ...current,
@@ -202,7 +240,40 @@ export function normalizeStatusForScenario(
     towels: nextTowels,
     guests_count: nextGuests,
     blocked_reason: nextBlockedReason,
+    checkout_done: keepCheckout ? Boolean(current.checkout_done) : false,
+    checkin_done: keepCheckin ? Boolean(current.checkin_done) : false,
+    checkout_notes: keepCheckout ? current.checkout_notes ?? '' : '',
+    checkin_notes: keepCheckin ? current.checkin_notes ?? '' : '',
   }
+}
+
+export function computeChecklistSummary(rows: RoomWithStatus[]): ChecklistSummary {
+  return rows.reduce<ChecklistSummary>(
+    (acc, { status }) => {
+      if (hasCheckoutScenario(status.scenario)) {
+        acc.checkoutTotal += 1
+        if (status.checkout_done) acc.checkoutDone += 1
+      }
+      if (hasCheckinScenario(status.scenario)) {
+        const pax = Math.max(0, status.guests_count)
+        acc.checkinTotal += 1
+        acc.checkinGuestsTotal += pax
+        if (status.checkin_done) {
+          acc.checkinDone += 1
+          acc.checkinGuestsDone += pax
+        }
+      }
+      return acc
+    },
+    {
+      checkoutTotal: 0,
+      checkoutDone: 0,
+      checkinTotal: 0,
+      checkinDone: 0,
+      checkinGuestsTotal: 0,
+      checkinGuestsDone: 0,
+    },
+  )
 }
 
 export function computeDailySummary(rows: RoomWithStatus[]): DailySummary {
@@ -356,6 +427,10 @@ export function computeNextDayFromPrevious(
         guests_count: 0,
         blocked_reason: '',
         notes: '',
+        checkout_done: false,
+        checkin_done: false,
+        checkout_notes: '',
+        checkin_notes: '',
       }
     }
 
@@ -369,6 +444,10 @@ export function computeNextDayFromPrevious(
         guests_count: 0,
         blocked_reason: prev.blocked_reason,
         notes: prev.notes,
+        checkout_done: false,
+        checkin_done: false,
+        checkout_notes: '',
+        checkin_notes: '',
       }
     }
 

@@ -8,11 +8,39 @@ import {
 
 const LOCAL_STORAGE_PREFIX = 'iguassu_eco_hostel_daily_status_v1:'
 
+const DAILY_STATUS_SELECT =
+  'id, room_id, status_date, scenario, towels, guests_count, blocked_reason, notes, checkout_done, checkin_done, checkout_notes, checkin_notes, updated_at'
+
+function normalizeDailyStatusRow(raw: Partial<DailyStatus> & Pick<DailyStatus, 'room_id' | 'status_date' | 'scenario'>): DailyStatus {
+  return {
+    id: raw.id,
+    room_id: raw.room_id,
+    status_date: raw.status_date,
+    scenario: raw.scenario,
+    towels: Math.max(0, Math.min(30, Number(raw.towels) || 0)),
+    guests_count: Math.max(0, Math.min(30, Number(raw.guests_count) || 0)),
+    blocked_reason: raw.blocked_reason ?? '',
+    notes: raw.notes ?? '',
+    checkout_done: Boolean(raw.checkout_done),
+    checkin_done: Boolean(raw.checkin_done),
+    checkout_notes: raw.checkout_notes ?? '',
+    checkin_notes: raw.checkin_notes ?? '',
+    updated_at: raw.updated_at,
+  }
+}
+
 function readLocalDay(statusDate: string): Record<number, DailyStatus> {
   try {
     const raw = localStorage.getItem(`${LOCAL_STORAGE_PREFIX}${statusDate}`)
     if (!raw) return {}
-    return JSON.parse(raw) as Record<number, DailyStatus>
+    const parsed = JSON.parse(raw) as Record<number, DailyStatus>
+    const normalized: Record<number, DailyStatus> = {}
+    for (const [key, item] of Object.entries(parsed)) {
+      if (item && typeof item.room_id === 'number') {
+        normalized[Number(key)] = normalizeDailyStatusRow(item)
+      }
+    }
+    return normalized
   } catch {
     return {}
   }
@@ -56,9 +84,7 @@ export async function fetchDailyStatuses(
 
   const { data, error } = await supabase
     .from('daily_status')
-    .select(
-      'id, room_id, status_date, scenario, towels, guests_count, blocked_reason, notes, updated_at',
-    )
+    .select(DAILY_STATUS_SELECT)
     .eq('status_date', statusDate)
 
   if (error) {
@@ -67,7 +93,7 @@ export async function fetchDailyStatuses(
 
   const map: Record<number, DailyStatus> = {}
   for (const row of (data ?? []) as DailyStatus[]) {
-    map[row.room_id] = row
+    map[row.room_id] = normalizeDailyStatusRow(row)
   }
   return map
 }
@@ -81,6 +107,10 @@ export async function upsertDailyStatus(status: DailyStatus): Promise<DailyStatu
     guests_count: Math.max(0, Math.min(30, Number(status.guests_count) || 0)),
     blocked_reason: status.blocked_reason ?? '',
     notes: status.notes ?? '',
+    checkout_done: Boolean(status.checkout_done),
+    checkin_done: Boolean(status.checkin_done),
+    checkout_notes: status.checkout_notes ?? '',
+    checkin_notes: status.checkin_notes ?? '',
   }
 
   if (!supabase || !isSupabaseConfigured) {
@@ -97,16 +127,14 @@ export async function upsertDailyStatus(status: DailyStatus): Promise<DailyStatu
   const { data, error } = await supabase
     .from('daily_status')
     .upsert(payload, { onConflict: 'room_id,status_date' })
-    .select(
-      'id, room_id, status_date, scenario, towels, guests_count, blocked_reason, notes, updated_at',
-    )
+    .select(DAILY_STATUS_SELECT)
     .single()
 
   if (error) {
     throw new Error(`Erro ao salvar quarto ${String(status.room_id).padStart(2, '0')}: ${error.message}`)
   }
 
-  return data as DailyStatus
+  return normalizeDailyStatusRow(data as DailyStatus)
 }
 
 export async function upsertManyDailyStatuses(
@@ -120,6 +148,10 @@ export async function upsertManyDailyStatuses(
     guests_count: Math.max(0, Math.min(30, Number(s.guests_count) || 0)),
     blocked_reason: s.blocked_reason ?? '',
     notes: s.notes ?? '',
+    checkout_done: Boolean(s.checkout_done),
+    checkin_done: Boolean(s.checkin_done),
+    checkout_notes: s.checkout_notes ?? '',
+    checkin_notes: s.checkin_notes ?? '',
   }))
 
   if (!supabase || !isSupabaseConfigured) {
@@ -139,15 +171,13 @@ export async function upsertManyDailyStatuses(
   const { data, error } = await supabase
     .from('daily_status')
     .upsert(payloads, { onConflict: 'room_id,status_date' })
-    .select(
-      'id, room_id, status_date, scenario, towels, guests_count, blocked_reason, notes, updated_at',
-    )
+    .select(DAILY_STATUS_SELECT)
 
   if (error) {
     throw new Error(`Erro ao copiar dia anterior: ${error.message}`)
   }
 
-  return (data ?? []) as DailyStatus[]
+  return ((data ?? []) as DailyStatus[]).map(normalizeDailyStatusRow)
 }
 
 export interface RealtimeHandlers {
@@ -190,7 +220,7 @@ export function subscribeToDailyStatus(
         if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
           const record = payload.new as DailyStatus
           if (record && typeof record.room_id === 'number') {
-            handlers.onUpsert(record)
+            handlers.onUpsert(normalizeDailyStatusRow(record))
           }
         } else if (payload.eventType === 'DELETE') {
           const oldRecord = payload.old as Partial<DailyStatus>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, Home, Info } from 'lucide-react'
+import { AlertCircle, BedDouble, CheckCircle2, ClipboardCheck, Home, Info } from 'lucide-react'
+import { ChecklistView } from './components/ChecklistView'
 import { ConfirmRolloverModal } from './components/ConfirmRolloverModal'
 import { HeaderBar, type ViewMode } from './components/HeaderBar'
 import { PinGate, clearPinUnlock, isPinUnlocked } from './components/PinGate'
@@ -17,6 +18,7 @@ import {
 import {
   CASINHA_DA_VOVO_GROUP,
   DEFAULT_ROOMS,
+  computeChecklistSummary,
   computeDailySummary,
   computeNextDayFromPrevious,
   createDefaultStatus,
@@ -49,6 +51,7 @@ export default function App() {
   const [savingRoomIds, setSavingRoomIds] = useState<Set<number>>(new Set())
   const [isCopyingPrevious, setIsCopyingPrevious] = useState(false)
   const [showRolloverModal, setShowRolloverModal] = useState(false)
+  const [activeTab, setActiveTab] = useState<'rooms' | 'checklist'>('rooms')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [activeFilter, setActiveFilter] = useState<QuickFilter>('all')
   const [toast, setToast] = useState<ToastMessage | null>(null)
@@ -244,6 +247,11 @@ export default function App() {
     [roomsWithStatus],
   )
 
+  const checklistSummary = useMemo(
+    () => computeChecklistSummary(roomsWithStatus),
+    [roomsWithStatus],
+  )
+
   const filteredRooms = useMemo(() => {
     if (activeFilter === 'all') return roomsWithStatus
     return roomsWithStatus.filter(({ status }) => {
@@ -386,112 +394,185 @@ export default function App() {
           </div>
         )}
 
-        <SummaryBar
-          summary={summary}
-          activeFilter={activeFilter}
-          onFilterChange={setActiveFilter}
-        />
-
-        {activeFilter !== 'all' && (
-          <div className="flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs text-emerald-900">
-            <span>
-              Exibindo <strong>{filteredRooms.length}</strong> de 27 quartos com o filtro
-              ativo.
-            </span>
+        {/* Abas principais: Quartos vs Checklist (Saídas & Chegadas) */}
+        <nav
+          aria-label="Seções do painel"
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-2.5"
+        >
+          <div className="inline-flex items-center rounded-xl bg-stone-200/75 p-1 gap-1">
             <button
               type="button"
-              onClick={() => setActiveFilter('all')}
-              className="font-semibold underline hover:text-emerald-700 cursor-pointer"
+              onClick={() => setActiveTab('rooms')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'rooms'
+                  ? 'bg-white text-emerald-900 shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
             >
-              Mostrar todos os 27 quartos
+              <BedDouble className="h-4 w-4" />
+              Quartos
+              <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-600">
+                {rooms.length}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('checklist')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'checklist'
+                  ? 'bg-white text-emerald-900 shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <ClipboardCheck className="h-4 w-4" />
+              Checklist (Saídas & Chegadas)
+              {checklistSummary.checkoutTotal + checklistSummary.checkinTotal > 0 && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    checklistSummary.checkoutDone + checklistSummary.checkinDone ===
+                    checklistSummary.checkoutTotal + checklistSummary.checkinTotal
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100 text-amber-900'
+                  }`}
+                >
+                  {checklistSummary.checkoutDone + checklistSummary.checkinDone}/
+                  {checklistSummary.checkoutTotal + checklistSummary.checkinTotal}
+                </span>
+              )}
             </button>
           </div>
-        )}
 
-        {filteredRooms.length === 0 ? (
-          <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
-            Nenhum quarto corresponde ao filtro selecionado para{' '}
-            <strong>{formatBrDate(selectedDate)}</strong>.
-          </div>
-        ) : viewMode === 'table' ? (
-          <RoomTable
-            items={filteredRooms}
+          {activeTab === 'rooms' &&
+            checklistSummary.checkoutTotal + checklistSummary.checkinTotal > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('checklist')}
+                className="text-xs font-semibold text-emerald-800 hover:text-emerald-950 transition-colors cursor-pointer"
+              >
+                Saídas: <strong>{checklistSummary.checkoutDone}/{checklistSummary.checkoutTotal}</strong> ·
+                Chegadas: <strong>{checklistSummary.checkinDone}/{checklistSummary.checkinTotal}</strong> →
+              </button>
+            )}
+        </nav>
+
+        {activeTab === 'checklist' ? (
+          <ChecklistView
+            roomsWithStatus={roomsWithStatus}
             savingRoomIds={savingRoomIds}
-            onScenarioChange={handleScenarioChange}
             onPatchChange={handlePatchChange}
+            onGoToRooms={() => setActiveTab('rooms')}
           />
         ) : (
-          <div className="space-y-3.5">
-            {/* Quartos 01 a 14 */}
-            {roomsBeforeCasinha.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7 gap-2.5">
-                {roomsBeforeCasinha.map(({ room, status }) => (
-                  <RoomCard
-                    key={room.id}
-                    room={room}
-                    status={status}
-                    isSaving={savingRoomIds.has(room.id)}
-                    onScenarioChange={handleScenarioChange}
-                    onPatchChange={handlePatchChange}
-                  />
-                ))}
+          <>
+            <SummaryBar
+              summary={summary}
+              activeFilter={activeFilter}
+              onFilterChange={setActiveFilter}
+            />
+
+            {activeFilter !== 'all' && (
+              <div className="flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs text-emerald-900">
+                <span>
+                  Exibindo <strong>{filteredRooms.length}</strong> de 27 quartos com o filtro
+                  ativo.
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveFilter('all')}
+                  className="font-semibold underline hover:text-emerald-700 cursor-pointer"
+                >
+                  Mostrar todos os 27 quartos
+                </button>
               </div>
             )}
 
-            {/* Unidade Especial: Casinha da Vovó (Quartos 15, 16 e 17) */}
-            {roomsCasinha.length > 0 && (
-              <section className="rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-3 shadow-2xs">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
-                  <div className="flex items-center gap-2">
-                    <div className="h-7 w-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-2xs">
-                      <Home className="h-4 w-4" />
-                    </div>
-                    <div>
-                      <h2 className="text-xs sm:text-sm font-bold text-amber-950 leading-tight">
-                        Casinha da Vovó
-                      </h2>
-                      <p className="text-[11px] text-amber-800">
-                        Mesma unidade física (Quartos 15, 16 e 17) · Controle individual por
-                        quarto
-                      </p>
-                    </div>
+            {filteredRooms.length === 0 ? (
+              <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
+                Nenhum quarto corresponde ao filtro selecionado para{' '}
+                <strong>{formatBrDate(selectedDate)}</strong>.
+              </div>
+            ) : viewMode === 'table' ? (
+              <RoomTable
+                items={filteredRooms}
+                savingRoomIds={savingRoomIds}
+                onScenarioChange={handleScenarioChange}
+                onPatchChange={handlePatchChange}
+              />
+            ) : (
+              <div className="space-y-3.5">
+                {/* Quartos 01 a 14 */}
+                {roomsBeforeCasinha.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7 gap-2.5">
+                    {roomsBeforeCasinha.map(({ room, status }) => (
+                      <RoomCard
+                        key={room.id}
+                        room={room}
+                        status={status}
+                        isSaving={savingRoomIds.has(room.id)}
+                        onScenarioChange={handleScenarioChange}
+                        onPatchChange={handlePatchChange}
+                      />
+                    ))}
                   </div>
-                  <span className="rounded-full bg-amber-200/90 border border-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950">
-                    Quartos 15 · 16 · 17
-                  </span>
-                </div>
+                )}
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                  {roomsCasinha.map(({ room, status }) => (
-                    <RoomCard
-                      key={room.id}
-                      room={room}
-                      status={status}
-                      isSaving={savingRoomIds.has(room.id)}
-                      onScenarioChange={handleScenarioChange}
-                      onPatchChange={handlePatchChange}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
+                {/* Unidade Especial: Casinha da Vovó (Quartos 15, 16 e 17) */}
+                {roomsCasinha.length > 0 && (
+                  <section className="rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-3 shadow-2xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                      <div className="flex items-center gap-2">
+                        <div className="h-7 w-7 rounded-lg bg-amber-500 text-white flex items-center justify-center shadow-2xs">
+                          <Home className="h-4 w-4" />
+                        </div>
+                        <div>
+                          <h2 className="text-xs sm:text-sm font-bold text-amber-950 leading-tight">
+                            Casinha da Vovó
+                          </h2>
+                          <p className="text-[11px] text-amber-800">
+                            Mesma unidade física (Quartos 15, 16 e 17) · Controle individual por
+                            quarto
+                          </p>
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-amber-200/90 border border-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950">
+                        Quartos 15 · 16 · 17
+                      </span>
+                    </div>
 
-            {/* Quartos 18 a 27 */}
-            {roomsAfterCasinha.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7 gap-2.5">
-                {roomsAfterCasinha.map(({ room, status }) => (
-                  <RoomCard
-                    key={room.id}
-                    room={room}
-                    status={status}
-                    isSaving={savingRoomIds.has(room.id)}
-                    onScenarioChange={handleScenarioChange}
-                    onPatchChange={handlePatchChange}
-                  />
-                ))}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      {roomsCasinha.map(({ room, status }) => (
+                        <RoomCard
+                          key={room.id}
+                          room={room}
+                          status={status}
+                          isSaving={savingRoomIds.has(room.id)}
+                          onScenarioChange={handleScenarioChange}
+                          onPatchChange={handlePatchChange}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {/* Quartos 18 a 27 */}
+                {roomsAfterCasinha.length > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7 gap-2.5">
+                    {roomsAfterCasinha.map(({ room, status }) => (
+                      <RoomCard
+                        key={room.id}
+                        room={room}
+                        status={status}
+                        isSaving={savingRoomIds.has(room.id)}
+                        onScenarioChange={handleScenarioChange}
+                        onPatchChange={handlePatchChange}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             )}
-          </div>
+          </>
         )}
       </main>
 

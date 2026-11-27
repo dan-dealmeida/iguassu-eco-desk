@@ -230,19 +230,17 @@ export function TransferSalesPanel({
           </div>
         </div>
 
-        {/* Tabela dos 5 Recepcionistas + Outros */}
+        {/* Tabela dos 5 Recepcionistas */}
         <div className="lg:col-span-7 overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-stone-200 text-[10px] font-bold uppercase tracking-wider text-stone-500">
                 <th className="py-2 pr-2">Recepcionista</th>
-                <th className="py-2 px-2 text-right">Vendas</th>
-                <th className="py-2 px-2 text-right">% Mês</th>
                 <th className="py-2 pl-2 text-right">Comissão</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-stone-100 text-xs">
-              {chartRows.map((row) => (
+              {summary.receptionists.map((row) => (
                 <tr key={row.name} className="hover:bg-stone-50/80 transition-colors">
                   <td className="py-2.5 pr-2">
                     <div className="flex items-center gap-2">
@@ -250,11 +248,7 @@ export function TransferSalesPanel({
                         className="h-3 w-3 rounded-full shrink-0"
                         style={{ backgroundColor: row.color }}
                       />
-                      <span
-                        className={`font-semibold ${
-                          row.isTeamMember ? 'text-stone-900' : 'text-stone-500 italic'
-                        }`}
-                      >
+                      <span className="font-semibold text-stone-900">
                         {row.name}
                       </span>
                       {row.transfersCount > 0 && (
@@ -264,20 +258,10 @@ export function TransferSalesPanel({
                       )}
                     </div>
                   </td>
-                  <td className="py-2.5 px-2 text-right font-semibold text-stone-800 whitespace-nowrap">
-                    {formatBrlCurrency(row.salesTotal)}
-                  </td>
-                  <td className="py-2.5 px-2 text-right text-stone-600 whitespace-nowrap">
-                    {row.sharePercent.toFixed(1).replace('.', ',')}%
-                  </td>
                   <td className="py-2.5 pl-2 text-right whitespace-nowrap">
-                    {row.isTeamMember ? (
-                      <span className="inline-flex items-center rounded-lg bg-amber-50 border border-amber-200 px-2 py-0.5 text-xs font-bold text-amber-950">
-                        {formatBrlCurrency(row.commission)}
-                      </span>
-                    ) : (
-                      <span className="text-[11px] text-stone-400">—</span>
-                    )}
+                    <span className="inline-flex items-center rounded-lg bg-amber-50 border border-amber-200 px-2.5 py-0.5 text-xs font-bold text-amber-950">
+                      {formatBrlCurrency(row.commission)}
+                    </span>
                   </td>
                 </tr>
               ))}

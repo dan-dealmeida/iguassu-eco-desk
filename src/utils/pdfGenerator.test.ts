@@ -1,9 +1,30 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_ROOMS, createDefaultStatus, type RoomWithStatus } from '../types/hostel'
-import { buildHousekeepingPdf } from './pdfGenerator'
+import { buildHousekeepingPdf, groupRoomsForPdf } from './pdfGenerator'
 
 describe('Geração de PDF A4 da Governança', () => {
-  it('gera a planilha completa dos 27 quartos (incluindo Casinha da Vovó) em 1 única página A4', () => {
+  it('separa os quartos por categoria com Limpeza no topo e Vistoria em segundo', () => {
+    const dateIso = '2026-11-27'
+    const rows: RoomWithStatus[] = [
+      { room: DEFAULT_ROOMS[0], status: { ...createDefaultStatus(1, dateIso), scenario: 'stayover' } },
+      { room: DEFAULT_ROOMS[1], status: { ...createDefaultStatus(2, dateIso), scenario: 'vacant' } },
+      { room: DEFAULT_ROOMS[2], status: { ...createDefaultStatus(3, dateIso), scenario: 'blocked', blocked_reason: 'Pintura' } },
+      { room: DEFAULT_ROOMS[3], status: { ...createDefaultStatus(4, dateIso), scenario: 'checkout', towels: 2 } },
+      { room: DEFAULT_ROOMS[4], status: { ...createDefaultStatus(5, dateIso), scenario: 'checkin', towels: 2, guests_count: 2 } },
+      { room: DEFAULT_ROOMS[5], status: { ...createDefaultStatus(6, dateIso), scenario: 'turnover', towels: 3, guests_count: 3 } },
+    ]
+
+    const groups = groupRoomsForPdf(rows)
+    expect(groups.map((g) => g.key)).toEqual(['cleaning', 'inspection', 'stayover', 'blocked'])
+    expect(groups[0].title).toContain('LIMPEZA')
+    expect(groups[0].items.map((i) => i.room.id)).toEqual([4, 6])
+    expect(groups[1].title).toContain('VISTORIA')
+    expect(groups[1].items.map((i) => i.room.id)).toEqual([2, 5])
+    expect(groups[2].items.map((i) => i.room.id)).toEqual([1])
+    expect(groups[3].items.map((i) => i.room.id)).toEqual([3])
+  })
+
+  it('gera a planilha completa dos 27 quartos agrupados nas 4 categorias em 1 única página A4', () => {
     const dateIso = '2026-11-26'
     const roomsWithStatus: RoomWithStatus[] = DEFAULT_ROOMS.map((room, idx) => {
       const base = createDefaultStatus(room.id, dateIso)

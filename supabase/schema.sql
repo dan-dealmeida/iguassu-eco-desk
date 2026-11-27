@@ -144,3 +144,85 @@ create policy "daily_status_delete_all"
   for delete
   to anon, authenticated
   using (true);
+
+-- 5. Tabela de Transfers (Solicitações WhatsApp & Calendário Confirmado)
+create table if not exists public.transfers (
+  id uuid primary key default gen_random_uuid(),
+  transfer_date date not null,
+  transfer_time text not null check (transfer_time ~ '^\d{2}:\d{2}$'),
+  guest_name text not null check (char_length(trim(guest_name)) > 0),
+  passengers smallint not null default 1 check (passengers between 1 and 60),
+  origin text not null check (char_length(trim(origin)) > 0),
+  stops text[] not null default '{}'::text[],
+  destination text not null check (char_length(trim(destination)) > 0),
+  price numeric(10, 2) not null default 0 check (price >= 0),
+  flight_number text not null default '',
+  notes text not null default '',
+  status text not null default 'pending' check (status in ('pending', 'confirmed')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+comment on table public.transfers is 'Agendamentos e solicitações de transfer de hóspedes do Iguassu Eco Hostel.';
+
+create index if not exists idx_transfers_date_time
+  on public.transfers (transfer_date, transfer_time);
+
+create index if not exists idx_transfers_pending
+  on public.transfers (transfer_date, transfer_time)
+  where status = 'pending';
+
+drop trigger if exists trg_transfers_updated_at on public.transfers;
+create trigger trg_transfers_updated_at
+  before update on public.transfers
+  for each row
+  execute function public.set_daily_status_updated_at();
+
+alter table public.transfers replica identity full;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'transfers'
+  ) then
+    alter publication supabase_realtime add table public.transfers;
+  end if;
+end
+$$;
+
+grant select, insert, update, delete on table public.transfers to anon, authenticated;
+
+alter table public.transfers enable row level security;
+
+drop policy if exists "transfers_select_all" on public.transfers;
+create policy "transfers_select_all"
+  on public.transfers
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "transfers_insert_all" on public.transfers;
+create policy "transfers_insert_all"
+  on public.transfers
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists "transfers_update_all" on public.transfers;
+create policy "transfers_update_all"
+  on public.transfers
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "transfers_delete_all" on public.transfers;
+create policy "transfers_delete_all"
+  on public.transfers
+  for delete
+  to anon, authenticated
+  using (true);

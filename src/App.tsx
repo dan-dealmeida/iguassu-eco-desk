@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   BedDouble,
+  Car,
   CheckCircle2,
   ClipboardCheck,
   Copy,
@@ -17,6 +18,7 @@ import { PinGate, clearPinUnlock, isPinUnlocked } from './components/PinGate'
 import { RoomCard } from './components/RoomCard'
 import { RoomTable } from './components/RoomTable'
 import { SummaryBar, type QuickFilter } from './components/SummaryBar'
+import { TransferView } from './components/TransferView'
 import { isSupabaseConfigured } from './lib/supabase'
 import {
   fetchDailyStatuses,
@@ -25,6 +27,13 @@ import {
   upsertDailyStatus,
   upsertManyDailyStatuses,
 } from './services/roomStatusService'
+import {
+  createTransfer,
+  deleteTransfer,
+  fetchTransfersForView,
+  subscribeToTransfers,
+  updateTransfer,
+} from './services/transferService'
 import {
   CASINHA_DA_VOVO_GROUP,
   DEFAULT_ROOMS,
@@ -40,7 +49,14 @@ import {
   type RoomWithStatus,
   type SyncState,
 } from './types/hostel'
-import { formatBrDate, getTodayIso, shiftIsoDate } from './utils/date'
+import type { TransferInput, TransferItem } from './types/transfer'
+import {
+  formatBrDate,
+  getMonthGridRangeIso,
+  getTodayIso,
+  getYearMonthFromIso,
+  shiftIsoDate,
+} from './utils/date'
 import { generateHousekeepingPdf } from './utils/pdfGenerator'
 
 interface ToastMessage {
@@ -61,10 +77,15 @@ export default function App() {
   const [savingRoomIds, setSavingRoomIds] = useState<Set<number>>(new Set())
   const [isCopyingPrevious, setIsCopyingPrevious] = useState(false)
   const [showRolloverModal, setShowRolloverModal] = useState(false)
-  const [activeTab, setActiveTab] = useState<'rooms' | 'checklist'>('rooms')
+  const [activeTab, setActiveTab] = useState<'rooms' | 'checklist' | 'transfer'>('rooms')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [activeFilter, setActiveFilter] = useState<QuickFilter>('all')
   const [toast, setToast] = useState<ToastMessage | null>(null)
+  const [transfers, setTransfers] = useState<TransferItem[]>([])
+  const [isTransfersLoading, setIsTransfersLoading] = useState(false)
+  const [calendarMonthState, setCalendarMonthState] = useState(() =>
+    getYearMonthFromIso(getTodayIso()),
+  )
 
   // Timers de debounce por quarto para edição de texto sem sobrecarregar o banco
   const debounceTimersRef = useRef<Map<number, number>>(new Map())
@@ -152,6 +173,109 @@ export default function App() {
       unsubscribe()
     }
   }, [unlocked, selectedDate, loadDayStatuses])
+
+  // Mantém o mês do calendário de transfers alinhado quando a data selecionada muda de mês
+  useEffect(() => {
+    const ym = getYearMonthFromIso(selectedDate)
+    setCalendarMonthState((prev) =>
+      prev.year === ym.year && prev.month === ym.month ? prev : ym,
+    )
+  }, [selectedDate])
+
+  // Carrega transfers do mês visível no calendário + todos os pendentes
+  useEffect(() => {
+    if (!unlocked) return
+    let active = true
+    const { startIso, endIso } = getMonthGridRangeIso(
+      calendarMonthState.year,
+      calendarMonthState.month,
+    )
+
+    setIsTransfersLoading(true)
+    fetchTransfersForView(startIso, endIso)
+      .then((items) => {
+        if (active) setTransfers(items)
+      })
+      .catch((err) => {
+        if (active && activeTab === 'transfer') {
+          showToast(
+            'error',
+            err instanceof Error ? err.message : 'Erro ao carregar transfers.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setIsTransfersLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [unlocked, calendarMonthState.year, calendarMonthState.month, activeTab, showToast])
+
+  // Assinatura Realtime para manter a lista e o calendário de transfers sincronizados entre computadores
+  useEffect(() => {
+    if (!unlocked) return
+
+    const unsubscribe = subscribeToTransfers({
+      onUpsert: (incoming) => {
+        setTransfers((prev) => {
+          const exists = prev.some((item) => item.id === incoming.id)
+          if (exists) {
+            return prev.map((item) => (item.id === incoming.id ? incoming : item))
+          }
+          return [...prev, incoming]
+        })
+      },
+      onDelete: (deletedId) => {
+        setTransfers((prev) => prev.filter((item) => item.id !== deletedId))
+      },
+    })
+
+    return () => {
+      unsubscribe()
+    }
+  }, [unlocked])
+
+  const handleCreateTransfer = useCallback(async (input: TransferInput) => {
+    const created = await createTransfer(input)
+    setTransfers((prev) => {
+      if (prev.some((item) => item.id === created.id)) {
+        return prev.map((item) => (item.id === created.id ? created : item))
+      }
+      return [...prev, created]
+    })
+    return created
+  }, [])
+
+  const handleUpdateTransfer = useCallback(
+    async (id: string, patch: Partial<TransferInput>) => {
+      const updated = await updateTransfer(id, patch)
+      setTransfers((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item)),
+      )
+      return updated
+    },
+    [],
+  )
+
+  const handleDeleteTransfer = useCallback(async (id: string) => {
+    await deleteTransfer(id)
+    setTransfers((prev) => prev.filter((item) => item.id !== id))
+  }, [])
+
+  const selectedDayTransferCount = useMemo(
+    () =>
+      transfers.filter(
+        (item) => item.status === 'confirmed' && item.transfer_date === selectedDate,
+      ).length,
+    [transfers, selectedDate],
+  )
+
+  const pendingTransferCount = useMemo(
+    () => transfers.filter((item) => item.status === 'pending').length,
+    [transfers],
+  )
 
   const persistRoomStatus = useCallback(
     async (nextStatus: DailyStatus) => {
@@ -402,12 +526,12 @@ export default function App() {
           </div>
         )}
 
-        {/* Abas principais: Quartos vs Checklist (Saídas & Chegadas) */}
+        {/* Abas principais: Quartos, Checklist e Transfer */}
         <nav
           aria-label="Seções do painel"
           className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-2.5"
         >
-          <div className="inline-flex items-center rounded-xl bg-stone-200/75 p-1 gap-1">
+          <div className="inline-flex flex-wrap items-center rounded-xl bg-stone-200/75 p-1 gap-1">
             <button
               type="button"
               onClick={() => setActiveTab('rooms')}
@@ -449,6 +573,29 @@ export default function App() {
                 </span>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('transfer')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'transfer'
+                  ? 'bg-white text-emerald-900 shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <Car className="h-4 w-4" />
+              Transfer
+              {selectedDayTransferCount > 0 && (
+                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                  {selectedDayTransferCount}
+                </span>
+              )}
+              {pendingTransferCount > 0 && (
+                <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                  {pendingTransferCount} pend.
+                </span>
+              )}
+            </button>
           </div>
 
           {activeTab === 'rooms' && (
@@ -479,7 +626,21 @@ export default function App() {
           )}
         </nav>
 
-        {activeTab === 'checklist' ? (
+        {activeTab === 'transfer' ? (
+          <TransferView
+            selectedDate={selectedDate}
+            onDateChange={setSelectedDate}
+            transfers={transfers}
+            isLoading={isTransfersLoading}
+            calendarYear={calendarMonthState.year}
+            calendarMonth={calendarMonthState.month}
+            onCalendarMonthChange={(year, month) => setCalendarMonthState({ year, month })}
+            onCreateTransfer={handleCreateTransfer}
+            onUpdateTransfer={handleUpdateTransfer}
+            onDeleteTransfer={handleDeleteTransfer}
+            onNotify={showToast}
+          />
+        ) : activeTab === 'checklist' ? (
           <ChecklistView
             roomsWithStatus={roomsWithStatus}
             savingRoomIds={savingRoomIds}

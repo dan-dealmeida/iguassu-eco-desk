@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertCircle, BedDouble, CheckCircle2, ClipboardCheck, Home, Info } from 'lucide-react'
+import {
+  AlertCircle,
+  BedDouble,
+  CheckCircle2,
+  ClipboardCheck,
+  Copy,
+  FileDown,
+  Home,
+  Info,
+  RefreshCw,
+} from 'lucide-react'
 import { ChecklistView } from './components/ChecklistView'
 import { ConfirmRolloverModal } from './components/ConfirmRolloverModal'
 import { HeaderBar, type ViewMode } from './components/HeaderBar'
@@ -368,12 +378,10 @@ export default function App() {
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
         onShiftDate={(delta) => setSelectedDate((prev) => shiftIsoDate(prev, delta))}
-        onCopyPreviousDay={() => setShowRolloverModal(true)}
-        isCopyingPrevious={isCopyingPrevious}
-        onGeneratePdf={handleGeneratePdf}
         syncState={syncState}
         realtimeConnected={realtimeConnected}
         isSupabaseMode={isSupabaseConfigured}
+        showViewToggle={activeTab === 'rooms'}
         viewMode={viewMode}
         onViewModeChange={setViewMode}
         onLock={handleLock}
@@ -443,17 +451,32 @@ export default function App() {
             </button>
           </div>
 
-          {activeTab === 'rooms' &&
-            checklistSummary.checkoutTotal + checklistSummary.checkinTotal > 0 && (
+          {activeTab === 'rooms' && (
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => setActiveTab('checklist')}
-                className="text-xs font-semibold text-emerald-800 hover:text-emerald-950 transition-colors cursor-pointer"
+                onClick={() => setShowRolloverModal(true)}
+                disabled={isCopyingPrevious}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-60 px-3 py-2 text-xs font-semibold text-stone-800 transition-colors shadow-2xs cursor-pointer"
               >
-                Saídas: <strong>{checklistSummary.checkoutDone}/{checklistSummary.checkoutTotal}</strong> ·
-                Chegadas: <strong>{checklistSummary.checkinDone}/{checklistSummary.checkinTotal}</strong> →
+                {isCopyingPrevious ? (
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin text-emerald-700" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5 text-emerald-700" />
+                )}
+                Copiar dia anterior
               </button>
-            )}
+
+              <button
+                type="button"
+                onClick={handleGeneratePdf}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors shadow-xs cursor-pointer"
+              >
+                <FileDown className="h-4 w-4" />
+                Gerar PDF da Limpeza
+              </button>
+            </div>
+          )}
         </nav>
 
         {activeTab === 'checklist' ? (

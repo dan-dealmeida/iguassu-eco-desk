@@ -3,14 +3,11 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Copy,
-  FileDown,
   HardDrive,
   LayoutGrid,
   Leaf,
   Loader2,
   Lock,
-  RefreshCw,
   Table2,
   Wifi,
   WifiOff,
@@ -24,12 +21,10 @@ interface HeaderBarProps {
   selectedDate: string
   onDateChange: (nextDate: string) => void
   onShiftDate: (delta: number) => void
-  onCopyPreviousDay: () => void
-  isCopyingPrevious: boolean
-  onGeneratePdf: () => void
   syncState: SyncState
   realtimeConnected: boolean
   isSupabaseMode: boolean
+  showViewToggle: boolean
   viewMode: ViewMode
   onViewModeChange: (mode: ViewMode) => void
   onLock: () => void
@@ -40,12 +35,10 @@ export function HeaderBar({
   selectedDate,
   onDateChange,
   onShiftDate,
-  onCopyPreviousDay,
-  isCopyingPrevious,
-  onGeneratePdf,
   syncState,
   realtimeConnected,
   isSupabaseMode,
+  showViewToggle,
   viewMode,
   onViewModeChange,
   onLock,
@@ -180,63 +173,42 @@ export function HeaderBar({
           )}
         </div>
 
-        {/* Ações Principais */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onCopyPreviousDay}
-            disabled={isCopyingPrevious}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-60 px-3 py-2 text-xs font-semibold text-stone-800 transition-colors shadow-2xs cursor-pointer"
-          >
-            {isCopyingPrevious ? (
-              <RefreshCw className="h-3.5 w-3.5 animate-spin text-emerald-700" />
-            ) : (
-              <Copy className="h-3.5 w-3.5 text-emerald-700" />
-            )}
-            Copiar dia anterior
-          </button>
-
-          <button
-            type="button"
-            onClick={onGeneratePdf}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition-colors shadow-xs cursor-pointer"
-          >
-            <FileDown className="h-4 w-4" />
-            Gerar PDF da Limpeza
-          </button>
-
-          {/* Alternar Grade / Tabela */}
-          <div className="hidden sm:flex items-center rounded-xl bg-stone-100 border border-stone-200 p-0.5">
-            <button
-              type="button"
-              onClick={() => onViewModeChange('grid')}
-              title="Visualização em grade"
-              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                viewMode === 'grid'
-                  ? 'bg-white text-emerald-800 shadow-2xs'
-                  : 'text-stone-500 hover:text-stone-800'
-              }`}
-            >
-              <LayoutGrid className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onViewModeChange('table')}
-              title="Visualização em tabela compacta"
-              className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                viewMode === 'table'
-                  ? 'bg-white text-emerald-800 shadow-2xs'
-                  : 'text-stone-500 hover:text-stone-800'
-              }`}
-            >
-              <Table2 className="h-3.5 w-3.5" />
-            </button>
-          </div>
+        {/* Ações do Cabeçalho */}
+        <div className="flex items-center gap-2">
+          {/* Alternar Grade / Tabela (apenas na aba Quartos) */}
+          {showViewToggle && (
+            <div className="hidden sm:flex items-center rounded-xl bg-stone-100 border border-stone-200 p-0.5">
+              <button
+                type="button"
+                onClick={() => onViewModeChange('grid')}
+                title="Visualização em grade"
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewMode === 'grid'
+                    ? 'bg-white text-emerald-800 shadow-2xs'
+                    : 'text-stone-500 hover:text-stone-800'
+                }`}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onViewModeChange('table')}
+                title="Visualização em tabela compacta"
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  viewMode === 'table'
+                    ? 'bg-white text-emerald-800 shadow-2xs'
+                    : 'text-stone-500 hover:text-stone-800'
+                }`}
+              >
+                <Table2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
 
           <button
             type="button"
             onClick={onLock}
-            title="Bloquear painel (PIN)"
+            title="Bloquear painel (Senha)"
             className="p-2 rounded-xl border border-stone-200 bg-white text-stone-500 hover:text-stone-900 hover:bg-stone-50 transition-colors cursor-pointer"
           >
             <Lock className="h-3.5 w-3.5" />

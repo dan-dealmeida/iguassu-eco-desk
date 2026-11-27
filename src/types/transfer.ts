@@ -22,6 +22,140 @@ export interface TransferItem {
 
 export type TransferInput = Omit<TransferItem, 'id' | 'created_at' | 'updated_at'>
 
+export const RECEPTIONISTS = [
+  'Anaclara',
+  'Isabella',
+  'Mayrow',
+  'Guilherme',
+  'Daniel',
+] as const
+
+export type ReceptionistName = (typeof RECEPTIONISTS)[number]
+
+export interface ReceptionistSalesRow {
+  name: string
+  salesTotal: number
+  transfersCount: number
+  sharePercent: number
+  commission: number
+  color: string
+  isTeamMember: boolean
+}
+
+export interface MonthlyTransferSalesSummary {
+  year: number
+  month: number
+  confirmedCount: number
+  totalSales: number
+  halfBase: number // 50% das vendas
+  commissionPool: number // 30% de 50% (15% das vendas)
+  individualCommission: number // (30% de 50%) / 5 (3% das vendas)
+  receptionists: ReceptionistSalesRow[]
+  otherSales: ReceptionistSalesRow | null
+}
+
+const RECEPTIONIST_COLORS: Record<ReceptionistName, string> = {
+  Anaclara: '#e11d48', // rose-600
+  Isabella: '#7c3aed', // violet-600
+  Mayrow: '#d97706', // amber-600
+  Guilherme: '#0284c7', // sky-600
+  Daniel: '#059669', // emerald-600
+}
+
+function normalizeSellerKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}
+
+/**
+ * Calcula o resumo mensal de vendas de transfers confirmados e a comissão individual:
+ * 30% de 50% (= 15% do total) dividido igualmente entre os 5 recepcionistas (= 3% cada).
+ */
+export function computeMonthlyTransferSales(
+  transfers: TransferItem[],
+  year: number,
+  month: number,
+): MonthlyTransferSalesSummary {
+  const monthPrefix = `${year}-${String(month).padStart(2, '0')}-`
+  const confirmedInMonth = transfers.filter(
+    (item) => item.status === 'confirmed' && item.transfer_date.startsWith(monthPrefix),
+  )
+
+  const totalSales = Math.round(
+    confirmedInMonth.reduce((sum, item) => sum + Math.max(0, item.price), 0) * 100,
+  ) / 100
+
+  const halfBase = Math.round(totalSales * 0.5 * 100) / 100
+  const commissionPool = Math.round(totalSales * 0.5 * 0.3 * 100) / 100
+  const individualCommission =
+    Math.round(((totalSales * 0.5 * 0.3) / RECEPTIONISTS.length) * 100) / 100
+
+  const canonicalLookup = new Map<string, ReceptionistName>(
+    RECEPTIONISTS.map((name) => [normalizeSellerKey(name), name]),
+  )
+
+  const salesByMember = new Map<ReceptionistName, { total: number; count: number }>(
+    RECEPTIONISTS.map((name) => [name, { total: 0, count: 0 }]),
+  )
+  let otherTotal = 0
+  let otherCount = 0
+
+  for (const item of confirmedInMonth) {
+    const key = normalizeSellerKey(item.sold_by ?? '')
+    const matched = canonicalLookup.get(key)
+    const amount = Math.max(0, item.price)
+    if (matched) {
+      const entry = salesByMember.get(matched)!
+      entry.total = Math.round((entry.total + amount) * 100) / 100
+      entry.count += 1
+    } else {
+      otherTotal = Math.round((otherTotal + amount) * 100) / 100
+      otherCount += 1
+    }
+  }
+
+  const receptionists: ReceptionistSalesRow[] = RECEPTIONISTS.map((name) => {
+    const entry = salesByMember.get(name)!
+    return {
+      name,
+      salesTotal: entry.total,
+      transfersCount: entry.count,
+      sharePercent: totalSales > 0 ? Math.round((entry.total / totalSales) * 1000) / 10 : 0,
+      commission: individualCommission,
+      color: RECEPTIONIST_COLORS[name],
+      isTeamMember: true,
+    }
+  })
+
+  const otherSales: ReceptionistSalesRow | null =
+    otherCount > 0
+      ? {
+          name: 'Outros / Não informado',
+          salesTotal: otherTotal,
+          transfersCount: otherCount,
+          sharePercent: totalSales > 0 ? Math.round((otherTotal / totalSales) * 1000) / 10 : 0,
+          commission: 0,
+          color: '#94a3b8', // slate-400
+          isTeamMember: false,
+        }
+      : null
+
+  return {
+    year,
+    month,
+    confirmedCount: confirmedInMonth.length,
+    totalSales,
+    halfBase,
+    commissionPool,
+    individualCommission,
+    receptionists,
+    otherSales,
+  }
+}
+
 export const COMMON_FOZ_PLACES: string[] = [
   'Iguassu Eco Hostel',
   'Aeroporto Foz do Iguaçu (IGU)',

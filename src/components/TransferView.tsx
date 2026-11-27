@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import {
   COMMON_FOZ_PLACES,
+  RECEPTIONISTS,
   buildDailyTransfersWhatsappText,
   buildTransferConfirmationWhatsappText,
   cleanStops,
@@ -31,6 +32,7 @@ import {
   type TransferInput,
   type TransferItem,
 } from '../types/transfer'
+import { TransferSalesPanel } from './TransferSalesPanel'
 import {
   formatBrDate,
   formatBrDateWithWeekday,
@@ -362,6 +364,12 @@ export function TransferView({
       <datalist id="foz-common-places">
         {COMMON_FOZ_PLACES.map((place) => (
           <option key={place} value={place} />
+        ))}
+      </datalist>
+
+      <datalist id="receptionist-sellers">
+        {RECEPTIONISTS.map((name) => (
+          <option key={name} value={name} />
         ))}
       </datalist>
 
@@ -789,6 +797,7 @@ export function TransferView({
                   <UserCheck className="h-3.5 w-3.5 text-violet-700 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
+                    list="receptionist-sellers"
                     value={soldBy}
                     onChange={(e) => setSoldBy(e.target.value)}
                     placeholder="Ex.: Isabella"
@@ -1158,6 +1167,13 @@ export function TransferView({
               })}
             </div>
           </section>
+
+          {/* Resumo de Vendas do Mês, Comissões e Gráfico de Torta */}
+          <TransferSalesPanel
+            transfers={transfers}
+            year={calendarYear}
+            month={calendarMonth}
+          />
         </div>
       </div>
     </div>

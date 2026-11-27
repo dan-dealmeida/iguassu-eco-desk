@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  RECEPTIONISTS,
   buildDailyTransfersWhatsappText,
   buildTransferConfirmationWhatsappText,
+  computeMonthlyTransferSales,
   formatTransferRoute,
   type TransferItem,
 } from './transfer'
@@ -118,5 +120,96 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
     const grid = getMonthGridRangeIso(2026, 11)
     expect(grid.cells.length === 35 || grid.cells.length === 42).toBe(true)
     expect(grid.cells.some((c) => c.isoDate === '2026-11-27' && c.inCurrentMonth)).toBe(true)
+  })
+
+  it('calcula soma mensal de vendas e comissão individual (30% de 50% dividido por 5)', () => {
+    const transfers: TransferItem[] = [
+      {
+        id: '1',
+        transfer_date: '2026-11-10',
+        transfer_time: '09:00',
+        guest_name: 'Hóspede 1',
+        passengers: 2,
+        origin: 'Hostel',
+        stops: [],
+        destination: 'Aeroporto',
+        price: 400,
+        flight_number: '',
+        sold_by: 'Isabella',
+        notes: '',
+        status: 'confirmed',
+      },
+      {
+        id: '2',
+        transfer_date: '2026-11-15',
+        transfer_time: '14:00',
+        guest_name: 'Hóspede 2',
+        passengers: 4,
+        origin: 'Hostel',
+        stops: [],
+        destination: 'Cataratas Argentina',
+        price: 600,
+        flight_number: '',
+        sold_by: '  daniel ',
+        notes: '',
+        status: 'confirmed',
+      },
+      // Pendente não entra nas vendas confirmadas do mês
+      {
+        id: '3',
+        transfer_date: '2026-11-20',
+        transfer_time: '10:00',
+        guest_name: 'Pendente',
+        passengers: 2,
+        origin: 'Hostel',
+        stops: [],
+        destination: 'Itaipu',
+        price: 500,
+        flight_number: '',
+        sold_by: 'Mayrow',
+        notes: '',
+        status: 'pending',
+      },
+      // Outro mês não entra em novembro
+      {
+        id: '4',
+        transfer_date: '2026-12-01',
+        transfer_time: '08:00',
+        guest_name: 'Dezembro',
+        passengers: 2,
+        origin: 'Hostel',
+        stops: [],
+        destination: 'Aeroporto',
+        price: 300,
+        flight_number: '',
+        sold_by: 'Anaclara',
+        notes: '',
+        status: 'confirmed',
+      },
+    ]
+
+    const result = computeMonthlyTransferSales(transfers, 2026, 11)
+    expect(RECEPTIONISTS).toEqual(['Anaclara', 'Isabella', 'Mayrow', 'Guilherme', 'Daniel'])
+    expect(result.confirmedCount).toBe(2)
+    expect(result.totalSales).toBe(1000)
+    expect(result.halfBase).toBe(500)
+    expect(result.commissionPool).toBe(150) // 30% de 50%
+    expect(result.individualCommission).toBe(30) // 150 / 5
+    expect(result.otherSales).toBeNull()
+
+    const isabella = result.receptionists.find((r) => r.name === 'Isabella')
+    const daniel = result.receptionists.find((r) => r.name === 'Daniel')
+    const guilherme = result.receptionists.find((r) => r.name === 'Guilherme')
+
+    expect(isabella?.salesTotal).toBe(400)
+    expect(isabella?.sharePercent).toBe(40)
+    expect(isabella?.commission).toBe(30)
+
+    expect(daniel?.salesTotal).toBe(600)
+    expect(daniel?.sharePercent).toBe(60)
+    expect(daniel?.commission).toBe(30)
+
+    expect(guilherme?.salesTotal).toBe(0)
+    expect(guilherme?.commission).toBe(30)
   })
 })

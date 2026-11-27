@@ -212,7 +212,7 @@ export function buildHousekeepingPdf(
   doc.setFontSize(9)
   doc.setTextColor(209, 250, 229) // emerald-100
   doc.text(
-    'Governança & Arrumação • 27 Quartos (Destaque dourado: Casinha da Vovó 15–17)',
+    'Governança & Arrumação • 27 Quartos (Quartos 15–17: Casinha da Vovó)',
     marginX + 6,
     headerY + 11.2,
   )
@@ -303,7 +303,7 @@ export function buildHousekeepingPdf(
     doc.text(item.value, x + 4.2, summaryY + 10.7)
   })
 
-  // Linha auxiliar com legenda de cores
+  // Linha auxiliar (Hóspedes na casa e Bloqueados)
   const auxY = summaryY + summaryH + 3.9
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(8.5)
@@ -312,16 +312,6 @@ export function buildHousekeepingPdf(
     `Hóspedes na casa: ${summary.stayoverRooms}   •   Bloqueados: ${summary.blockedRooms}   •   Total: ${roomsWithStatus.length} quartos`,
     marginX,
     auxY,
-  )
-
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8)
-  doc.setTextColor(100, 116, 139)
-  doc.text(
-    'Cores: Rosa = Rotatividade  •  Laranja = Checkout  •  Verde = Vistoria/Chegada  •  Azul = Hóspede',
-    pageWidth - marginX,
-    auxY,
-    { align: 'right' },
   )
 
   // ---- Montagem das linhas agrupadas por categoria ----

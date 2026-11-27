@@ -1,4 +1,4 @@
-import { formatBrDateWithWeekday } from '../utils/date'
+import { formatBrDate } from '../utils/date'
 
 export type TransferStatus = 'pending' | 'confirmed'
 
@@ -13,6 +13,7 @@ export interface TransferItem {
   destination: string
   price: number
   flight_number: string
+  sold_by: string
   notes: string
   status: TransferStatus
   created_at?: string
@@ -64,6 +65,15 @@ export function formatTransferRoute(
   return `${origin.trim()} → ${middle} → ${destination.trim()}`
 }
 
+export function formatWhatsappRouteTitle(
+  origin: string,
+  stops: string[],
+  destination: string,
+): string {
+  const parts = [origin.trim(), ...cleanStops(stops), destination.trim()].filter(Boolean)
+  return `*${parts.join(' - ')}*`
+}
+
 export function sortTransfersChronologically(items: TransferItem[]): TransferItem[] {
   return [...items].sort((a, b) => {
     if (a.transfer_date !== b.transfer_date) {
@@ -77,7 +87,16 @@ export function sortTransfersChronologically(items: TransferItem[]): TransferIte
 }
 
 /**
- * Texto pronto para enviar no WhatsApp solicitando confirmação da empresa de transfer.
+ * Texto pronto para copiar e enviar no WhatsApp no formato padrão do hostel:
+ *
+ * *Hostel - Aeroporto*
+ *
+ * Data - 27/11/2026
+ * Nome - Daniel Toffoli (2 pax)
+ * Horário - 02:30
+ * Valor - R$ 50,00
+ *
+ * Venda - Isabella
  */
 export function buildTransferConfirmationWhatsappText(
   transfer: Pick<
@@ -91,77 +110,68 @@ export function buildTransferConfirmationWhatsappText(
     | 'destination'
     | 'price'
     | 'flight_number'
+    | 'sold_by'
     | 'notes'
   >,
 ): string {
-  const validStops = cleanStops(transfer.stops)
-  const paxLabel =
-    transfer.passengers === 1 ? '1 pessoa' : `${transfer.passengers} pessoas`
-
   const lines: string[] = [
-    '🚐 *Solicitação de Transfer — Iguassu Eco Hostel*',
-    'Olá! Podem confirmar disponibilidade para este transfer, por favor?',
+    formatWhatsappRouteTitle(transfer.origin, transfer.stops, transfer.destination),
     '',
-    `📅 *Data:* ${formatBrDateWithWeekday(transfer.transfer_date)}`,
-    `⏰ *Horário:* ${transfer.transfer_time}`,
-    `👤 *Hóspede:* ${transfer.guest_name.trim()} (${paxLabel})`,
-    `📍 *Origem:* ${transfer.origin.trim()}`,
+    `Data - ${formatBrDate(transfer.transfer_date)}`,
+    `Nome - ${transfer.guest_name.trim()} (${transfer.passengers} pax)`,
+    `Horário - ${transfer.transfer_time}`,
   ]
 
-  validStops.forEach((stop, idx) => {
-    const label = validStops.length === 1 ? 'Parada' : `Parada ${idx + 1}`
-    lines.push(`🛑 *${label}:* ${stop}`)
-  })
-
-  lines.push(`🏁 *Destino:* ${transfer.destination.trim()}`)
-
   if (transfer.flight_number.trim()) {
-    lines.push(`✈️ *Voo:* ${transfer.flight_number.trim()}`)
+    lines.push(`Voo - ${transfer.flight_number.trim()}`)
   }
 
-  lines.push(`💰 *Valor:* ${formatBrlCurrency(transfer.price)}`)
+  lines.push(`Valor - ${formatBrlCurrency(transfer.price)}`)
 
   if (transfer.notes.trim()) {
-    lines.push(`📝 *Obs.:* ${transfer.notes.trim()}`)
+    lines.push(`Obs - ${transfer.notes.trim()}`)
   }
 
-  lines.push('', 'Aguardamos a confirmação. Obrigado!')
+  if (transfer.sold_by.trim()) {
+    lines.push('', `Venda - ${transfer.sold_by.trim()}`)
+  }
+
   return lines.join('\n')
 }
 
 /**
- * Texto pronto para enviar no WhatsApp lembrando a empresa de todos os transfers agendados do dia.
+ * Texto pronto para copiar e lembrar a empresa de todos os transfers agendados do dia.
  */
 export function buildDailyTransfersWhatsappText(
   dateIso: string,
   transfers: TransferItem[],
 ): string {
   const sorted = sortTransfersChronologically(transfers)
-  const countLabel =
-    sorted.length === 1 ? '1 transfer agendado' : `${sorted.length} transfers agendados`
+  const blocks: string[] = [`*Transfers do dia - ${formatBrDate(dateIso)}*`]
 
-  const lines: string[] = [
-    '🚐 *Agenda de Transfers do Dia — Iguassu Eco Hostel*',
-    `📅 *Data:* ${formatBrDateWithWeekday(dateIso)}`,
-    `📋 *Total:* ${countLabel}`,
-  ]
+  sorted.forEach((item) => {
+    const itemLines: string[] = [
+      formatWhatsappRouteTitle(item.origin, item.stops, item.destination),
+      `Nome - ${item.guest_name.trim()} (${item.passengers} pax)`,
+      `Horário - ${item.transfer_time}`,
+    ]
 
-  sorted.forEach((item, idx) => {
-    const paxLabel = item.passengers === 1 ? '1 pessoa' : `${item.passengers} pessoas`
-    lines.push('')
-    lines.push(
-      `*${idx + 1}. ${item.transfer_time}* — *${item.guest_name.trim()}* (${paxLabel})`,
-    )
-    lines.push(`📍 ${formatTransferRoute(item.origin, item.stops, item.destination)}`)
     if (item.flight_number.trim()) {
-      lines.push(`✈️ Voo: ${item.flight_number.trim()}`)
+      itemLines.push(`Voo - ${item.flight_number.trim()}`)
     }
-    lines.push(`💰 Valor: ${formatBrlCurrency(item.price)}`)
+
+    itemLines.push(`Valor - ${formatBrlCurrency(item.price)}`)
+
     if (item.notes.trim()) {
-      lines.push(`📝 Obs.: ${item.notes.trim()}`)
+      itemLines.push(`Obs - ${item.notes.trim()}`)
     }
+
+    if (item.sold_by.trim()) {
+      itemLines.push(`Venda - ${item.sold_by.trim()}`)
+    }
+
+    blocks.push(itemLines.join('\n'))
   })
 
-  lines.push('', 'Tudo confirmado para hoje? Obrigado!')
-  return lines.join('\n')
+  return blocks.join('\n\n')
 }

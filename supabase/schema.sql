@@ -157,11 +157,15 @@ create table if not exists public.transfers (
   destination text not null check (char_length(trim(destination)) > 0),
   price numeric(10, 2) not null default 0 check (price >= 0),
   flight_number text not null default '',
+  sold_by text not null default '',
   notes text not null default '',
   status text not null default 'pending' check (status in ('pending', 'confirmed')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.transfers
+  add column if not exists sold_by text not null default '';
 
 comment on table public.transfers is 'Agendamentos e solicitações de transfer de hóspedes do Iguassu Eco Hostel.';
 

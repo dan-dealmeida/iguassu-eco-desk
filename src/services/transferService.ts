@@ -9,7 +9,7 @@ import {
 const LOCAL_TRANSFERS_KEY = 'iguassu_eco_hostel_transfers_v1'
 
 const TRANSFER_SELECT =
-  'id, transfer_date, transfer_time, guest_name, passengers, origin, stops, destination, price, flight_number, notes, status, created_at, updated_at'
+  'id, transfer_date, transfer_time, guest_name, passengers, origin, stops, destination, price, flight_number, sold_by, notes, status, created_at, updated_at'
 
 interface RawTransferRow {
   id: string
@@ -22,6 +22,7 @@ interface RawTransferRow {
   destination: string
   price: number | string
   flight_number?: string | null
+  sold_by?: string | null
   notes?: string | null
   status?: string | null
   created_at?: string
@@ -41,6 +42,7 @@ function normalizeTransferRow(raw: RawTransferRow): TransferItem {
     destination: raw.destination ?? '',
     price: Math.max(0, Number(raw.price) || 0),
     flight_number: raw.flight_number ?? '',
+    sold_by: raw.sold_by ?? '',
     notes: raw.notes ?? '',
     status,
     created_at: raw.created_at,
@@ -132,6 +134,7 @@ export async function createTransfer(input: TransferInput): Promise<TransferItem
     destination: input.destination.trim(),
     price: Math.max(0, Number(Number(input.price || 0).toFixed(2))),
     flight_number: input.flight_number.trim(),
+    sold_by: input.sold_by.trim(),
     notes: input.notes.trim(),
     status: input.status,
   }
@@ -180,6 +183,7 @@ export async function updateTransfer(
     payload.price = Math.max(0, Number(Number(patch.price || 0).toFixed(2)))
   }
   if (patch.flight_number !== undefined) payload.flight_number = patch.flight_number.trim()
+  if (patch.sold_by !== undefined) payload.sold_by = patch.sold_by.trim()
   if (patch.notes !== undefined) payload.notes = patch.notes.trim()
   if (patch.status !== undefined) payload.status = patch.status
 

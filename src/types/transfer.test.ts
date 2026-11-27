@@ -24,44 +24,55 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
     )
   })
 
-  it('gera mensagem de solicitação de confirmação com paradas e número de voo opcional', () => {
-    const withFlight = buildTransferConfirmationWhatsappText({
+  it('gera mensagem exatamente no formato padrão do hostel com Venda e campos opcionais', () => {
+    const text = buildTransferConfirmationWhatsappText({
+      transfer_date: '2026-11-27',
+      transfer_time: '02:30',
+      guest_name: 'Daniel Toffoli',
+      passengers: 2,
+      origin: 'Hostel',
+      stops: [],
+      destination: 'aeroporto',
+      price: 50,
+      flight_number: '',
+      sold_by: 'Isabella',
+      notes: '',
+    })
+
+    expect(text).toBe(
+      [
+        '*Hostel - aeroporto*',
+        '',
+        'Data - 27/11/2026',
+        'Nome - Daniel Toffoli (2 pax)',
+        'Horário - 02:30',
+        'Valor - R$\u00a050,00',
+        '',
+        'Venda - Isabella',
+      ].join('\n'),
+    )
+
+    const withStopsAndFlight = buildTransferConfirmationWhatsappText({
       transfer_date: '2026-11-27',
       transfer_time: '14:30',
       guest_name: 'João Silva',
       passengers: 3,
-      origin: 'Aeroporto Foz (IGU)',
-      stops: ['Casa de Câmbio'],
-      destination: 'Iguassu Eco Hostel',
+      origin: 'Aeroporto IGU',
+      stops: ['Câmbio'],
+      destination: 'Hostel',
       price: 90,
       flight_number: 'LA3456',
+      sold_by: 'Daniel',
       notes: '2 malas grandes',
     })
 
-    expect(withFlight).toContain('João Silva (3 pessoas)')
-    expect(withFlight).toContain('*Parada:* Casa de Câmbio')
-    expect(withFlight).toContain('*Voo:* LA3456')
-    expect(withFlight).toContain('2 malas grandes')
-
-    const withoutFlight = buildTransferConfirmationWhatsappText({
-      transfer_date: '2026-11-27',
-      transfer_time: '09:00',
-      guest_name: 'Maria',
-      passengers: 1,
-      origin: 'Iguassu Eco Hostel',
-      stops: [],
-      destination: 'Parque das Aves',
-      price: 60,
-      flight_number: '',
-      notes: '',
-    })
-
-    expect(withoutFlight).toContain('Maria (1 pessoa)')
-    expect(withoutFlight).not.toContain('*Voo:*')
-    expect(withoutFlight).not.toContain('*Parada')
+    expect(withStopsAndFlight).toContain('*Aeroporto IGU - Câmbio - Hostel*')
+    expect(withStopsAndFlight).toContain('Voo - LA3456')
+    expect(withStopsAndFlight).toContain('Obs - 2 malas grandes')
+    expect(withStopsAndFlight).toContain('Venda - Daniel')
   })
 
-  it('gera texto do schedule diário ordenado por horário para lembrar a empresa no WhatsApp', () => {
+  it('gera texto do schedule diário ordenado por horário com campo Venda', () => {
     const items: TransferItem[] = [
       {
         id: '2',
@@ -71,9 +82,10 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
         passengers: 2,
         origin: 'Aeroporto IGU',
         stops: [],
-        destination: 'Iguassu Eco Hostel',
+        destination: 'Hostel',
         price: 80,
         flight_number: 'G3 1422',
+        sold_by: 'May',
         notes: '',
         status: 'confirmed',
       },
@@ -83,20 +95,23 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
         transfer_time: '08:30',
         guest_name: 'Ana',
         passengers: 4,
-        origin: 'Iguassu Eco Hostel',
+        origin: 'Hostel',
         stops: ['Câmbio'],
         destination: 'Cataratas Argentina',
         price: 260,
         flight_number: '',
+        sold_by: 'Isabella',
         notes: '',
         status: 'confirmed',
       },
     ]
 
     const text = buildDailyTransfersWhatsappText('2026-11-27', items)
-    expect(text).toContain('2 transfers agendados')
-    expect(text.indexOf('1. 08:30')).toBeLessThan(text.indexOf('2. 15:00'))
-    expect(text).toContain('Voo: G3 1422')
+    expect(text).toContain('*Transfers do dia - 27/11/2026*')
+    expect(text.indexOf('Horário - 08:30')).toBeLessThan(text.indexOf('Horário - 15:00'))
+    expect(text).toContain('Voo - G3 1422')
+    expect(text).toContain('Venda - Isabella')
+    expect(text).toContain('Venda - May')
   })
 
   it('monta grade mensal completa do calendário', () => {

@@ -9,15 +9,14 @@ import {
   Clock,
   Copy,
   DollarSign,
-  ExternalLink,
   MapPin,
-  MessageCircle,
   Minus,
   Pencil,
   Plane,
   Plus,
   RotateCcw,
   Trash2,
+  UserCheck,
   Users,
   X,
 } from 'lucide-react'
@@ -91,10 +90,6 @@ async function copyTextToClipboard(text: string): Promise<boolean> {
   }
 }
 
-function buildWhatsappShareUrl(text: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(text)}`
-}
-
 export function TransferView({
   selectedDate,
   onDateChange,
@@ -109,7 +104,7 @@ export function TransferView({
   onNotify,
 }: TransferViewProps) {
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [origin, setOrigin] = useState('Iguassu Eco Hostel')
+  const [origin, setOrigin] = useState('Hostel')
   const [stops, setStops] = useState<string[]>([])
   const [destination, setDestination] = useState('')
   const [transferDate, setTransferDate] = useState(selectedDate)
@@ -118,6 +113,7 @@ export function TransferView({
   const [passengers, setPassengers] = useState(2)
   const [priceText, setPriceText] = useState('')
   const [flightNumber, setFlightNumber] = useState('')
+  const [soldBy, setSoldBy] = useState('')
   const [notes, setNotes] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [busyTransferId, setBusyTransferId] = useState<string | null>(null)
@@ -194,7 +190,7 @@ export function TransferView({
 
   const resetForm = (keepDate = selectedDate) => {
     setEditingId(null)
-    setOrigin('Iguassu Eco Hostel')
+    setOrigin('Hostel')
     setStops([])
     setDestination('')
     setTransferDate(keepDate)
@@ -203,6 +199,7 @@ export function TransferView({
     setPassengers(2)
     setPriceText('')
     setFlightNumber('')
+    setSoldBy('')
     setNotes('')
   }
 
@@ -217,6 +214,7 @@ export function TransferView({
     setPassengers(item.passengers)
     setPriceText(item.price > 0 ? String(item.price).replace('.', ',') : '')
     setFlightNumber(item.flight_number)
+    setSoldBy(item.sold_by)
     setNotes(item.notes)
     setLastCreatedTransfer(null)
   }
@@ -237,6 +235,7 @@ export function TransferView({
       destination: destination.trim(),
       price: parsePriceInput(priceText),
       flight_number: flightNumber.trim(),
+      sold_by: soldBy.trim(),
       notes: notes.trim(),
       status: targetStatus,
     }
@@ -397,42 +396,29 @@ export function TransferView({
           </div>
 
           {dayConfirmedTransfers.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  void handleCopyText(
-                    `daily-${selectedDate}`,
-                    dailyWhatsappMessage,
-                    `Agenda do dia (${formatBrDate(selectedDate)}) copiada para o WhatsApp!`,
-                  )
-                }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-white text-emerald-950 hover:bg-emerald-50 px-3.5 py-2 text-xs font-bold shadow-xs transition-colors cursor-pointer"
-              >
-                {copiedKey === `daily-${selectedDate}` ? (
-                  <>
-                    <Check className="h-4 w-4 text-emerald-600" />
-                    Texto copiado!
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-4 w-4 text-emerald-700" />
-                    Copiar transfers do dia (WhatsApp)
-                  </>
-                )}
-              </button>
-
-              <a
-                href={buildWhatsappShareUrl(dailyWhatsappMessage)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-emerald-950 px-3 py-2 text-xs font-bold shadow-xs transition-colors"
-              >
-                <MessageCircle className="h-4 w-4" />
-                Abrir WhatsApp
-                <ExternalLink className="h-3 w-3" />
-              </a>
-            </div>
+            <button
+              type="button"
+              onClick={() =>
+                void handleCopyText(
+                  `daily-${selectedDate}`,
+                  dailyWhatsappMessage,
+                  `Agenda do dia (${formatBrDate(selectedDate)}) copiada!`,
+                )
+              }
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white text-emerald-950 hover:bg-emerald-50 px-3.5 py-2 text-xs font-bold shadow-xs transition-colors cursor-pointer"
+            >
+              {copiedKey === `daily-${selectedDate}` ? (
+                <>
+                  <Check className="h-4 w-4 text-emerald-600" />
+                  Texto copiado!
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4 text-emerald-700" />
+                  Copiar transfers do dia
+                </>
+              )}
+            </button>
           )}
         </div>
 
@@ -489,6 +475,12 @@ export function TransferView({
                           <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 border border-sky-200 px-2 py-0.5 text-[11px] font-semibold text-sky-900">
                             <Plane className="h-3 w-3" />
                             Voo {item.flight_number}
+                          </span>
+                        )}
+                        {item.sold_by && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 border border-violet-200 px-2 py-0.5 text-[11px] font-semibold text-violet-900">
+                            <UserCheck className="h-3 w-3" />
+                            Venda: {item.sold_by}
                           </span>
                         )}
                       </div>
@@ -787,19 +779,38 @@ export function TransferView({
               </div>
             </div>
 
-            {/* Observações opcionais */}
-            <div>
-              <label className="block text-xs font-semibold text-stone-700 mb-1">
-                Observações <span className="font-normal text-stone-400">(opcional)</span>
-              </label>
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Ex.: 2 malas grandes, pagar direto ao motorista..."
-                maxLength={160}
-                className="w-full rounded-xl border border-stone-300 bg-stone-50/60 focus:bg-white px-3 py-2 text-xs text-stone-900 focus:border-emerald-600 focus:outline-none"
-              />
+            {/* Venda & Observações opcionais */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Venda (quem vendeu)
+                </label>
+                <div className="relative">
+                  <UserCheck className="h-3.5 w-3.5 text-violet-700 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={soldBy}
+                    onChange={(e) => setSoldBy(e.target.value)}
+                    placeholder="Ex.: Isabella"
+                    maxLength={60}
+                    className="w-full rounded-xl border border-stone-300 bg-stone-50/60 focus:bg-white pl-8 pr-3 py-2 text-xs text-stone-900 focus:border-emerald-600 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Observações <span className="font-normal text-stone-400">(opcional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Ex.: 2 malas grandes..."
+                  maxLength={160}
+                  className="w-full rounded-xl border border-stone-300 bg-stone-50/60 focus:bg-white px-3 py-2 text-xs text-stone-900 focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
             </div>
 
             {/* Botões de Ação */}
@@ -830,8 +841,8 @@ export function TransferView({
                     disabled={isSubmitting}
                     className="w-full flex items-center justify-center gap-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 px-4 py-2.5 text-xs font-bold text-white shadow-xs transition-colors cursor-pointer"
                   >
-                    <MessageCircle className="h-4 w-4" />
-                    Salvar Pedido & Copiar Texto p/ WhatsApp
+                    <Copy className="h-4 w-4" />
+                    Salvar Pedido & Copiar Texto
                   </button>
 
                   <button
@@ -848,12 +859,12 @@ export function TransferView({
             </div>
           </form>
 
-          {/* Caixa de texto recém-gerado para enviar no WhatsApp */}
+          {/* Caixa de texto recém-gerado para copiar e enviar */}
           {lastCreatedTransfer && (
             <div className="rounded-xl border border-emerald-300 bg-emerald-50/70 p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-emerald-950">
-                  Mensagem pronta para confirmar no WhatsApp
+                  Mensagem pronta para copiar
                 </span>
                 <button
                   type="button"
@@ -875,7 +886,7 @@ export function TransferView({
                     void handleCopyText(
                       `created-${lastCreatedTransfer.id}`,
                       buildTransferConfirmationWhatsappText(lastCreatedTransfer),
-                      'Texto copiado para o WhatsApp!',
+                      'Texto copiado!',
                     )
                   }
                   className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-emerald-300 hover:bg-emerald-100 px-3 py-1.5 text-xs font-bold text-emerald-900 cursor-pointer"
@@ -883,18 +894,6 @@ export function TransferView({
                   <Copy className="h-3.5 w-3.5" />
                   Copiar texto
                 </button>
-
-                <a
-                  href={buildWhatsappShareUrl(
-                    buildTransferConfirmationWhatsappText(lastCreatedTransfer),
-                  )}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" />
-                  Enviar no WhatsApp
-                </a>
 
                 <button
                   type="button"
@@ -955,6 +954,12 @@ export function TransferView({
                                 ✈️ {item.flight_number}
                               </span>
                             )}
+                            {item.sold_by && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 border border-violet-200 px-2 py-0.5 text-[11px] font-semibold text-violet-900">
+                                <UserCheck className="h-3 w-3" />
+                                Venda: {item.sold_by}
+                              </span>
+                            )}
                           </div>
 
                           <p className="text-xs text-stone-700">
@@ -993,7 +998,7 @@ export function TransferView({
                             void handleCopyText(
                               `pending-${item.id}`,
                               confirmText,
-                              'Solicitação copiada para enviar no WhatsApp!',
+                              'Texto copiado!',
                             )
                           }
                           className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 px-3 py-1.5 text-xs font-semibold text-stone-800 cursor-pointer"
@@ -1006,20 +1011,10 @@ export function TransferView({
                           ) : (
                             <>
                               <Copy className="h-3.5 w-3.5 text-emerald-700" />
-                              Copiar p/ WhatsApp
+                              Copiar texto
                             </>
                           )}
                         </button>
-
-                        <a
-                          href={buildWhatsappShareUrl(confirmText)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1.5 text-xs font-semibold text-emerald-900"
-                        >
-                          <MessageCircle className="h-3.5 w-3.5" />
-                          WhatsApp
-                        </a>
 
                         <button
                           type="button"

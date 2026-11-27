@@ -28,24 +28,24 @@ export function buildHousekeepingPdf(
 
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
-  const marginX = 10
+  const marginX = 8
   const usableWidth = pageWidth - marginX * 2
   const summary = computeDailySummary(roomsWithStatus)
 
   // ---- Cabeçalho ----
   doc.setFillColor(6, 78, 59) // emerald-900
-  doc.rect(marginX, 8, 3.2, 11.5, 'F')
+  doc.rect(marginX, 7, 3.4, 12.5, 'F')
 
   doc.setTextColor(17, 24, 39)
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(14)
-  doc.text('Planilha de Limpeza — Iguassu Eco Hostel', marginX + 5.5, 13.2)
+  doc.setFontSize(16)
+  doc.text('Planilha de Limpeza — Iguassu Eco Hostel', marginX + 5.5, 12.8)
 
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(8.5)
+  doc.setFontSize(9.5)
   doc.setTextColor(75, 85, 99)
   doc.text(
-    'Governança & Arrumação • 27 Quartos (Quartos 15–17: Casinha da Vovó)',
+    'Governança & Arrumação • 27 Quartos (15–17: Casinha da Vovó)',
     marginX + 5.5,
     18.3,
   )
@@ -59,20 +59,23 @@ export function buildHousekeepingPdf(
   }).format(new Date())
 
   doc.setFont('helvetica', 'bold')
-  doc.setFontSize(11)
+  doc.setFontSize(13)
   doc.setTextColor(6, 78, 59)
-  doc.text(formattedDate, pageWidth - marginX, 13, { align: 'right' })
+  doc.text(formattedDate, pageWidth - marginX, 12.6, { align: 'right' })
 
   doc.setFont('helvetica', 'normal')
-  doc.setFontSize(7.5)
+  doc.setFontSize(8.5)
   doc.setTextColor(75, 85, 99)
-  doc.text(`${formattedDateFull.replace(`${formattedDate} `, '')} • Emitido às ${nowTime}`, pageWidth - marginX, 18.2, {
-    align: 'right',
-  })
+  doc.text(
+    `${formattedDateFull.replace(`${formattedDate} `, '')} • Emitido às ${nowTime}`,
+    pageWidth - marginX,
+    18.2,
+    { align: 'right' },
+  )
 
   // ---- Barra de Resumo no Topo ----
-  const summaryY = 22.5
-  const summaryH = 13
+  const summaryY = 22
+  const summaryH = 14.5
   const boxGap = 2.5
   const boxW = (usableWidth - boxGap * 3) / 4
 
@@ -84,7 +87,7 @@ export function buildHousekeepingPdf(
       fill: [254, 243, 199] as [number, number, number],
     },
     {
-      label: 'TOALHAS NECESSÁRIAS',
+      label: 'TOALHAS',
       value: `${summary.totalTowels} ${summary.totalTowels === 1 ? 'toalha' : 'toalhas'}`,
       accent: [15, 118, 110] as [number, number, number],
       fill: [204, 251, 241] as [number, number, number],
@@ -112,24 +115,24 @@ export function buildHousekeepingPdf(
 
     // Barra lateral de destaque
     doc.setFillColor(...item.accent)
-    doc.rect(x, summaryY, 1.8, summaryH, 'F')
+    doc.rect(x, summaryY, 2, summaryH, 'F')
 
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(6.8)
+    doc.setFontSize(8)
     doc.setTextColor(71, 85, 105)
-    doc.text(item.label, x + 3.8, summaryY + 4.4)
+    doc.text(item.label, x + 4, summaryY + 4.8)
 
     doc.setFont('helvetica', 'bold')
-    doc.setFontSize(10.5)
+    doc.setFontSize(12)
     doc.setTextColor(15, 23, 42)
-    doc.text(item.value, x + 3.8, summaryY + 10.2)
+    doc.text(item.value, x + 4, summaryY + 11.4)
   })
 
   // Linha auxiliar discreta (Hóspedes na casa e Bloqueados)
-  const auxY = summaryY + summaryH + 3.8
-  doc.setFont('helvetica', 'normal')
-  doc.setFontSize(7.5)
-  doc.setTextColor(71, 85, 105)
+  const auxY = summaryY + summaryH + 4.2
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(9)
+  doc.setTextColor(51, 65, 85)
   doc.text(
     `Hóspedes na casa: ${summary.stayoverRooms}   •   Bloqueados: ${summary.blockedRooms}   •   Total: ${roomsWithStatus.length} quartos`,
     marginX,
@@ -155,9 +158,9 @@ export function buildHousekeepingPdf(
             fillColor: [254, 243, 199],
             textColor: [120, 53, 15],
             fontStyle: 'bold',
-            fontSize: 7.5,
+            fontSize: 9.5,
             halign: 'left',
-            cellPadding: { top: 1.4, bottom: 1.4, left: 3, right: 2 },
+            cellPadding: { top: 1.6, bottom: 1.6, left: 3, right: 2 },
           },
         },
       ])
@@ -177,18 +180,27 @@ export function buildHousekeepingPdf(
     })
   }
 
+  const colWidths = {
+    room: 26,
+    status: 47,
+    checkin: 44,
+    check: 19,
+  }
+  const notesWidth =
+    usableWidth - colWidths.room - colWidths.status - colWidths.checkin - colWidths.check
+
   autoTable(doc, {
     startY: auxY + 2.2,
-    margin: { left: marginX, right: marginX, bottom: 14 },
-    head: [['Quarto', 'Status', 'Previsão de Check-in', 'Observações', 'Check (   )']],
+    margin: { left: marginX, right: marginX, bottom: 12 },
+    head: [['Quarto', 'Status', 'Previsão de Check-in', 'Observações', 'Check']],
     body: bodyRows,
     theme: 'grid',
     styles: {
       font: 'helvetica',
-      fontSize: 8.2,
+      fontSize: 10.5,
       textColor: [17, 24, 39],
       lineColor: [148, 163, 184],
-      lineWidth: 0.22,
+      lineWidth: 0.25,
       cellPadding: { top: 1.55, bottom: 1.55, left: 2.2, right: 2.2 },
       valign: 'middle',
       overflow: 'linebreak',
@@ -197,15 +209,15 @@ export function buildHousekeepingPdf(
       fillColor: [15, 23, 42],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
-      fontSize: 8.3,
+      fontSize: 10,
       cellPadding: { top: 2.1, bottom: 2.1, left: 2.2, right: 2.2 },
     },
     columnStyles: {
-      0: { cellWidth: 23, halign: 'center', fontStyle: 'bold' },
-      1: { cellWidth: 40 },
-      2: { cellWidth: 38 },
-      3: { cellWidth: usableWidth - 23 - 40 - 38 - 20 },
-      4: { cellWidth: 20, halign: 'center' },
+      0: { cellWidth: colWidths.room, halign: 'center', fontStyle: 'bold', fontSize: 11 },
+      1: { cellWidth: colWidths.status },
+      2: { cellWidth: colWidths.checkin },
+      3: { cellWidth: notesWidth, fontSize: 9.8 },
+      4: { cellWidth: colWidths.check, halign: 'center' },
     },
     didParseCell(data) {
       if (data.section !== 'body') return
@@ -243,17 +255,6 @@ export function buildHousekeepingPdf(
       }
     },
     didDrawCell(data) {
-      // Desenha o quadrado vetorial dentro do cabeçalho "Check (   )" -> "Check (☐)"
-      if (data.section === 'head' && data.column.index === 4) {
-        const sq = 2.6
-        const sqX = data.cell.x + data.cell.width - 5.9
-        const sqY = data.cell.y + (data.cell.height - sq) / 2
-        doc.setDrawColor(255, 255, 255)
-        doc.setLineWidth(0.35)
-        doc.rect(sqX, sqY, sq, sq, 'S')
-        return
-      }
-
       if (data.section !== 'body') return
       const meta = rowMetas[data.row.index]
       if (!meta) return
@@ -261,29 +262,29 @@ export function buildHousekeepingPdf(
       // Barra lateral âmbar escura em todas as linhas da Casinha da Vovó (banner + 15, 16, 17)
       if (meta.isCasinha && data.column.index === 0) {
         doc.setFillColor(180, 83, 9)
-        doc.rect(data.cell.x, data.cell.y, 1.5, data.cell.height, 'F')
+        doc.rect(data.cell.x, data.cell.y, 1.6, data.cell.height, 'F')
       }
 
-      // Checkbox vetorial nítido na coluna "Check (☐)"
+      // Checkbox vetorial nítido na coluna "Check"
       if (!meta.isGroupBanner && data.column.index === 4) {
-        const boxSize = 3.8
+        const boxSize = 4.4
         const boxX = data.cell.x + (data.cell.width - boxSize) / 2
         const boxY = data.cell.y + (data.cell.height - boxSize) / 2
         doc.setDrawColor(30, 41, 59)
-        doc.setLineWidth(0.35)
+        doc.setLineWidth(0.4)
         doc.rect(boxX, boxY, boxSize, boxSize, 'S')
       }
     },
     didDrawPage(data) {
       // Rodapé de assinatura da governança
-      const footerY = pageHeight - 7
+      const footerY = pageHeight - 6
       doc.setDrawColor(203, 213, 225)
       doc.setLineWidth(0.25)
       doc.line(marginX, footerY - 4.5, pageWidth - marginX, footerY - 4.5)
 
       doc.setFont('helvetica', 'normal')
-      doc.setFontSize(7.5)
-      doc.setTextColor(71, 85, 105)
+      doc.setFontSize(9)
+      doc.setTextColor(51, 65, 85)
       doc.text(
         'Responsável pela Governança: _______________________________     Término: _____:_____',
         marginX,

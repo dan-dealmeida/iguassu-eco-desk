@@ -78,7 +78,7 @@ export function PinGate({ onUnlock }: PinGateProps) {
                 Iguassu Eco Hostel
               </h1>
               <p className="text-xs text-emerald-200 mt-0.5">
-                Painel de Recepção & Governança
+                Central da Recepção · Quartos, Transfers & Notas
               </p>
             </div>
           </div>

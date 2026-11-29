@@ -124,7 +124,7 @@ export function HeaderBar({
               {renderSyncBadge()}
             </div>
             <p className="text-[11px] text-stone-500 mt-0.5">
-              Controle Diário de Quartos · {formatBrDateWithWeekday(selectedDate)}
+              Painel da Recepção · {formatBrDateWithWeekday(selectedDate)}
             </p>
           </div>
         </div>

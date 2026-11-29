@@ -1,6 +1,6 @@
-# Iguassu Eco Hostel — Controle Diário de Quartos & Governança
+# Iguassu Eco Hostel — Painel da Recepção
 
-Aplicação web em tempo real para a recepção do **Iguassu Eco Hostel** gerenciar o status diário dos **27 quartos** (com destaque especial para a unidade **Casinha da Vovó**, quartos `15`, `16` e `17`) e gerar a **Planilha de Limpeza em PDF (A4)** pronta para impressão.
+Aplicação web em tempo real para a recepção do **Iguassu Eco Hostel** centralizar a rotina diária: gestão dos **27 quartos** (com destaque para a **Casinha da Vovó**, quartos `15`, `16` e `17`), **Checklist de Saídas & Chegadas**, **Planilha de Limpeza em PDF (A4)**, **Transfers** (com agenda do dia, calendário mensal e cálculo de comissões) e **Notas** (simples e com check).
 
 ## Funcionalidades
 

@@ -230,3 +230,77 @@ create policy "transfers_delete_all"
   for delete
   to anon, authenticated
   using (true);
+
+-- 6. Tabela de Notas da Recepção (Notas Simples e Notas com Check)
+create table if not exists public.notes (
+  id uuid primary key default gen_random_uuid(),
+  title text not null default '',
+  note_type text not null default 'simple' check (note_type in ('simple', 'checklist')),
+  content text not null default '',
+  items jsonb not null default '[]'::jsonb,
+  color text not null default 'yellow' check (color in ('yellow', 'emerald', 'sky', 'rose', 'stone')),
+  pinned boolean not null default false,
+  created_by text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+comment on table public.notes is 'Notas simples e notas com checklist da recepção do Iguassu Eco Hostel.';
+
+create index if not exists idx_notes_pinned_updated
+  on public.notes (pinned desc, updated_at desc);
+
+drop trigger if exists trg_notes_updated_at on public.notes;
+create trigger trg_notes_updated_at
+  before update on public.notes
+  for each row
+  execute function public.set_daily_status_updated_at();
+
+alter table public.notes replica identity full;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'notes'
+  ) then
+    alter publication supabase_realtime add table public.notes;
+  end if;
+end
+$$;
+
+grant select, insert, update, delete on table public.notes to anon, authenticated;
+
+alter table public.notes enable row level security;
+
+drop policy if exists "notes_select_all" on public.notes;
+create policy "notes_select_all"
+  on public.notes
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "notes_insert_all" on public.notes;
+create policy "notes_insert_all"
+  on public.notes
+  for insert
+  to anon, authenticated
+  with check (true);
+
+drop policy if exists "notes_update_all" on public.notes;
+create policy "notes_update_all"
+  on public.notes
+  for update
+  to anon, authenticated
+  using (true)
+  with check (true);
+
+drop policy if exists "notes_delete_all" on public.notes;
+create policy "notes_delete_all"
+  on public.notes
+  for delete
+  to anon, authenticated
+  using (true);

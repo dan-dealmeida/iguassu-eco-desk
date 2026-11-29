@@ -10,16 +10,25 @@ import {
   Home,
   Info,
   RefreshCw,
+  StickyNote,
 } from 'lucide-react'
 import { ChecklistView } from './components/ChecklistView'
 import { ConfirmRolloverModal } from './components/ConfirmRolloverModal'
 import { HeaderBar, type ViewMode } from './components/HeaderBar'
+import { NotesView } from './components/NotesView'
 import { PinGate, clearPinUnlock, isPinUnlocked } from './components/PinGate'
 import { RoomCard } from './components/RoomCard'
 import { RoomTable } from './components/RoomTable'
 import { SummaryBar, type QuickFilter } from './components/SummaryBar'
 import { TransferView } from './components/TransferView'
 import { isSupabaseConfigured } from './lib/supabase'
+import {
+  createNote,
+  deleteNote,
+  fetchNotes,
+  subscribeToNotes,
+  updateNote,
+} from './services/noteService'
 import {
   fetchDailyStatuses,
   fetchRooms,
@@ -49,6 +58,7 @@ import {
   type RoomWithStatus,
   type SyncState,
 } from './types/hostel'
+import type { ReceptionNote, ReceptionNoteInput } from './types/note'
 import type { TransferInput, TransferItem } from './types/transfer'
 import {
   formatBrDate,
@@ -77,7 +87,7 @@ export default function App() {
   const [savingRoomIds, setSavingRoomIds] = useState<Set<number>>(new Set())
   const [isCopyingPrevious, setIsCopyingPrevious] = useState(false)
   const [showRolloverModal, setShowRolloverModal] = useState(false)
-  const [activeTab, setActiveTab] = useState<'rooms' | 'checklist' | 'transfer'>('rooms')
+  const [activeTab, setActiveTab] = useState<'rooms' | 'checklist' | 'transfer' | 'notes'>('rooms')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [activeFilter, setActiveFilter] = useState<QuickFilter>('all')
   const [toast, setToast] = useState<ToastMessage | null>(null)
@@ -86,6 +96,8 @@ export default function App() {
   const [calendarMonthState, setCalendarMonthState] = useState(() =>
     getYearMonthFromIso(getTodayIso()),
   )
+  const [notes, setNotes] = useState<ReceptionNote[]>([])
+  const [isNotesLoading, setIsNotesLoading] = useState(false)
 
   // Timers de debounce por quarto para edição de texto sem sobrecarregar o banco
   const debounceTimersRef = useRef<Map<number, number>>(new Map())
@@ -276,6 +288,76 @@ export default function App() {
     () => transfers.filter((item) => item.status === 'pending').length,
     [transfers],
   )
+
+  // Carrega notas da recepção e assina Realtime
+  useEffect(() => {
+    if (!unlocked) return
+    let active = true
+    setIsNotesLoading(true)
+
+    fetchNotes()
+      .then((loaded) => {
+        if (active) setNotes(loaded)
+      })
+      .catch((err) => {
+        if (active && activeTab === 'notes') {
+          showToast(
+            'error',
+            err instanceof Error ? err.message : 'Erro ao carregar notas.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setIsNotesLoading(false)
+      })
+
+    const unsubscribe = subscribeToNotes({
+      onUpsert: (incoming) => {
+        setNotes((prev) => {
+          const exists = prev.some((item) => item.id === incoming.id)
+          if (exists) {
+            return prev.map((item) => (item.id === incoming.id ? incoming : item))
+          }
+          return [incoming, ...prev]
+        })
+      },
+      onDelete: (deletedId) => {
+        setNotes((prev) => prev.filter((item) => item.id !== deletedId))
+      },
+    })
+
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [unlocked, showToast])
+
+  const handleCreateNote = useCallback(async (input: ReceptionNoteInput) => {
+    const created = await createNote(input)
+    setNotes((prev) => {
+      if (prev.some((item) => item.id === created.id)) {
+        return prev.map((item) => (item.id === created.id ? created : item))
+      }
+      return [created, ...prev]
+    })
+    return created
+  }, [])
+
+  const handleUpdateNote = useCallback(
+    async (id: string, patch: Partial<ReceptionNoteInput>) => {
+      const updated = await updateNote(id, patch)
+      setNotes((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item)),
+      )
+      return updated
+    },
+    [],
+  )
+
+  const handleDeleteNote = useCallback(async (id: string) => {
+    await deleteNote(id)
+    setNotes((prev) => prev.filter((item) => item.id !== id))
+  }, [])
 
   const persistRoomStatus = useCallback(
     async (nextStatus: DailyStatus) => {
@@ -596,6 +678,24 @@ export default function App() {
                 </span>
               )}
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('notes')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'notes'
+                  ? 'bg-white text-emerald-900 shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <StickyNote className="h-4 w-4" />
+              Notas
+              {notes.length > 0 && (
+                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-700">
+                  {notes.length}
+                </span>
+              )}
+            </button>
           </div>
 
           {activeTab === 'rooms' && (
@@ -626,7 +726,16 @@ export default function App() {
           )}
         </nav>
 
-        {activeTab === 'transfer' ? (
+        {activeTab === 'notes' ? (
+          <NotesView
+            notes={notes}
+            isLoading={isNotesLoading}
+            onCreateNote={handleCreateNote}
+            onUpdateNote={handleUpdateNote}
+            onDeleteNote={handleDeleteNote}
+            onNotify={showToast}
+          />
+        ) : activeTab === 'transfer' ? (
           <TransferView
             selectedDate={selectedDate}
             onDateChange={setSelectedDate}

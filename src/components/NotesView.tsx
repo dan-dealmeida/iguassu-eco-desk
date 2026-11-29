@@ -7,7 +7,6 @@ import {
   Pin,
   PinOff,
   Plus,
-  Search,
   StickyNote,
   Trash2,
   User,
@@ -27,8 +26,6 @@ import {
   type ReceptionNoteInput,
 } from '../types/note'
 import { RECEPTIONISTS } from '../types/transfer'
-
-type NotesFilter = 'all' | 'simple' | 'checklist'
 
 interface NotesViewProps {
   notes: ReceptionNote[]
@@ -71,34 +68,10 @@ export function NotesView({
   const [pinned, setPinned] = useState(false)
   const [createdBy, setCreatedBy] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const [filter, setFilter] = useState<NotesFilter>('all')
-  const [searchQuery, setSearchQuery] = useState('')
   const [busyNoteId, setBusyNoteId] = useState<string | null>(null)
   const [inlineItemTextByNote, setInlineItemTextByNote] = useState<Record<string, string>>({})
 
   const sortedNotes = useMemo(() => sortNotesForDisplay(notes), [notes])
-
-  const filteredNotes = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    return sortedNotes.filter((note) => {
-      if (filter !== 'all' && note.note_type !== filter) return false
-      if (!q) return true
-      if (note.title.toLowerCase().includes(q)) return true
-      if (note.content.toLowerCase().includes(q)) return true
-      if (note.created_by.toLowerCase().includes(q)) return true
-      return note.items.some((item) => item.text.toLowerCase().includes(q))
-    })
-  }, [sortedNotes, filter, searchQuery])
-
-  const simpleCount = useMemo(
-    () => notes.filter((n) => n.note_type === 'simple').length,
-    [notes],
-  )
-  const checklistCount = useMemo(
-    () => notes.filter((n) => n.note_type === 'checklist').length,
-    [notes],
-  )
 
   const resetForm = () => {
     setEditingId(null)
@@ -496,62 +469,19 @@ export function NotesView({
       </section>
 
       {/* =====================================================================
-          2. FILTROS E BUSCA
-         ===================================================================== */}
-      {notes.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center rounded-xl bg-white border border-stone-200 p-1 shadow-2xs">
-            {(
-              [
-                { id: 'all', label: `Todas (${notes.length})` },
-                { id: 'simple', label: `Simples (${simpleCount})` },
-                { id: 'checklist', label: `Com Check (${checklistCount})` },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setFilter(opt.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  filter === opt.id
-                    ? 'bg-emerald-700 text-white shadow-2xs'
-                    : 'text-stone-600 hover:text-stone-900 hover:bg-stone-100'
-                }`}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="relative w-full sm:w-64">
-            <Search className="h-3.5 w-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar nas notas..."
-              className="w-full rounded-xl border border-stone-200 bg-white pl-8 pr-3 py-1.5 text-xs text-stone-800 placeholder:text-stone-400 focus:border-emerald-600 focus:outline-none"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* =====================================================================
-          3. GRADE DE NOTAS
+          2. GRADE DE NOTAS
          ===================================================================== */}
       {isLoading ? (
         <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
           Carregando notas...
         </div>
-      ) : filteredNotes.length === 0 ? (
+      ) : sortedNotes.length === 0 ? (
         <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center space-y-2">
           <div className="h-12 w-12 rounded-2xl bg-stone-100 text-stone-400 flex items-center justify-center mx-auto">
             <StickyNote className="h-6 w-6" />
           </div>
           <p className="text-sm font-bold text-stone-800">
-            {notes.length === 0
-              ? 'Nenhuma nota criada ainda'
-              : 'Nenhuma nota encontrada para este filtro'}
+            Nenhuma nota criada ainda
           </p>
           <p className="text-xs text-stone-500">
             Use o formulário acima para criar uma nota simples ou uma lista com check.
@@ -559,7 +489,7 @@ export function NotesView({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 items-start">
-          {filteredNotes.map((note) => {
+          {sortedNotes.map((note) => {
             const style = NOTE_COLOR_MAP[note.color] ?? NOTE_COLOR_MAP.yellow
             const isBusy = busyNoteId === note.id
             const progress =

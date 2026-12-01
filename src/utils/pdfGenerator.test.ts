@@ -24,7 +24,7 @@ describe('Geração de PDF A4 da Governança', () => {
     expect(groups[3].items.map((i) => i.room.id)).toEqual([3])
   })
 
-  it('gera a planilha completa dos 27 quartos agrupados nas 4 categorias em 1 única página A4', () => {
+  it('gera a planilha completa das 25 unidades agrupadas nas 4 categorias em 1 única página A4', () => {
     const dateIso = '2026-11-26'
     const roomsWithStatus: RoomWithStatus[] = DEFAULT_ROOMS.map((room, idx) => {
       const base = createDefaultStatus(room.id, dateIso)

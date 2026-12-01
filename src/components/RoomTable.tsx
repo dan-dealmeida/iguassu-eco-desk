@@ -57,7 +57,7 @@ export function RoomTable({
                       >
                         <span className="inline-flex items-center gap-1.5">
                           <Home className="h-3.5 w-3.5 text-amber-700" />
-                          Casinha da Vovó — Unidade Compartilhada (Quartos 15, 16 e 17)
+                          Casinha da Vovó — Unidade Inteira (Quartos 15–17)
                         </span>
                       </td>
                     </tr>
@@ -69,7 +69,7 @@ export function RoomTable({
                   >
                     <td className="py-1.5 px-3 font-bold text-stone-900 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
-                        <span className="inline-flex items-center justify-center h-6 w-7 rounded bg-stone-900 text-white text-xs font-bold">
+                        <span className="inline-flex items-center justify-center h-6 min-w-7 px-1.5 rounded bg-stone-900 text-white text-xs font-bold">
                           {room.room_number}
                         </span>
                         {savingRoomIds.has(room.id) && (

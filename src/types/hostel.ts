@@ -189,15 +189,34 @@ export const SCENARIO_META: Record<RoomScenario, ScenarioMeta> = {
   },
 }
 
-export const DEFAULT_ROOMS: Room[] = Array.from({ length: 27 }, (_, index) => {
-  const id = index + 1
-  return {
-    id,
-    room_number: String(id).padStart(2, '0'),
-    group_name: id >= 15 && id <= 17 ? CASINHA_DA_VOVO_GROUP : null,
-    sort_order: id,
-  }
-})
+const ROOM_DEFINITIONS: Array<Omit<Room, 'sort_order'>> = [
+  ...Array.from({ length: 14 }, (_, index) => {
+    const id = index + 1
+    return {
+      id,
+      room_number: String(id).padStart(2, '0'),
+      group_name: null,
+    }
+  }),
+  {
+    id: 15,
+    room_number: '15–17',
+    group_name: CASINHA_DA_VOVO_GROUP,
+  },
+  ...Array.from({ length: 10 }, (_, index) => {
+    const id = index + 18
+    return {
+      id,
+      room_number: String(id).padStart(2, '0'),
+      group_name: null,
+    }
+  }),
+]
+
+export const DEFAULT_ROOMS: Room[] = ROOM_DEFINITIONS.map((room) => ({
+  ...room,
+  sort_order: room.id,
+}))
 
 export function hasCheckoutScenario(scenario: RoomScenario): boolean {
   return scenario === 'checkout' || scenario === 'turnover'

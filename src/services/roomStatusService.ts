@@ -62,6 +62,7 @@ export async function fetchRooms(): Promise<Room[]> {
   const { data, error } = await supabase
     .from('rooms')
     .select('id, room_number, group_name, sort_order')
+    .eq('is_active', true)
     .order('sort_order', { ascending: true })
 
   if (error) {

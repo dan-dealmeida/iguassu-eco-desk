@@ -767,15 +767,15 @@ export default function App() {
             {activeFilter !== 'all' && (
               <div className="flex items-center justify-between rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs text-emerald-900">
                 <span>
-                  Exibindo <strong>{filteredRooms.length}</strong> de 27 quartos com o filtro
-                  ativo.
+                  Exibindo <strong>{filteredRooms.length}</strong> de {rooms.length} quartos com o
+                  filtro ativo.
                 </span>
                 <button
                   type="button"
                   onClick={() => setActiveFilter('all')}
                   className="font-semibold underline hover:text-emerald-700 cursor-pointer"
                 >
-                  Mostrar todos os 27 quartos
+                  Mostrar todos os {rooms.length} quartos
                 </button>
               </div>
             )}
@@ -810,7 +810,7 @@ export default function App() {
                   </div>
                 )}
 
-                {/* Unidade Especial: Casinha da Vovó (Quartos 15, 16 e 17) */}
+                {/* Unidade Especial: Casinha da Vovó (Unidade única 15–17) */}
                 {roomsCasinha.length > 0 && (
                   <section className="rounded-2xl border-2 border-amber-300 bg-amber-50/70 p-3 shadow-2xs">
                     <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
@@ -823,17 +823,16 @@ export default function App() {
                             Casinha da Vovó
                           </h2>
                           <p className="text-[11px] text-amber-800">
-                            Mesma unidade física (Quartos 15, 16 e 17) · Controle individual por
-                            quarto
+                            Unidade alugada por inteiro (Quartos 15, 16 e 17)
                           </p>
                         </div>
                       </div>
                       <span className="rounded-full bg-amber-200/90 border border-amber-300 px-2.5 py-0.5 text-[11px] font-semibold text-amber-950">
-                        Quartos 15 · 16 · 17
+                        Unidade 15–17
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="max-w-sm">
                       {roomsCasinha.map(({ room, status }) => (
                         <RoomCard
                           key={room.id}

@@ -212,7 +212,7 @@ export function buildHousekeepingPdf(
   doc.setFontSize(9)
   doc.setTextColor(209, 250, 229) // emerald-100
   doc.text(
-    'Governança & Arrumação • 27 Quartos (Quartos 15–17: Casinha da Vovó)',
+    `Governança & Arrumação • ${roomsWithStatus.length} Unidades (15–17: Casinha da Vovó)`,
     marginX + 6,
     headerY + 11.2,
   )
@@ -343,7 +343,7 @@ export function buildHousekeepingPdf(
 
     group.items.forEach((item, indexInGroup) => {
       const isCasinha = item.room.group_name === CASINHA_DA_VOVO_GROUP
-      const roomLabel = isCasinha ? `${item.room.room_number} (Vovó)` : item.room.room_number
+      const roomLabel = isCasinha ? '15-17 (Vovó)' : item.room.room_number
       const statusText = mapPdfStatus(item.status)
       const checkinText = mapPdfCheckinForecast(item.status)
       const notesText = mapPdfNotes(item.status)
@@ -362,7 +362,7 @@ export function buildHousekeepingPdf(
   }
 
   const colWidths = {
-    room: 26,
+    room: 29,
     status: 46,
     checkin: 43,
     check: 19,

@@ -1,11 +1,11 @@
 # Iguassu Eco Hostel — Painel da Recepção
 
-Aplicação web em tempo real para a recepção do **Iguassu Eco Hostel** centralizar a rotina diária: gestão dos **27 quartos** (com destaque para a **Casinha da Vovó**, quartos `15`, `16` e `17`), **Checklist de Saídas & Chegadas**, **Planilha de Limpeza em PDF (A4)**, **Transfers** (com agenda do dia, calendário mensal e cálculo de comissões) e **Notas** (simples e com check).
+Aplicação web em tempo real para a recepção do **Iguassu Eco Hostel** centralizar a rotina diária: gestão dos **quartos** (01–14, **Casinha da Vovó 15–17** como unidade única e 18–27), **Checklist de Saídas & Chegadas**, **Planilha de Limpeza em PDF (A4)**, **Transfers** (com agenda do dia, calendário mensal e cálculo de comissões) e **Notas** (simples e com check).
 
 ## Funcionalidades
 
 - **Sincronização em Tempo Real (Supabase Realtime):** qualquer alteração feita em um computador da recepção aparece instantaneamente nos outros computadores sem atualizar a página.
-- **27 Quartos + Casinha da Vovó (15–17):** agrupamento visual tanto no painel da recepção (Grade e Tabela) quanto na planilha PDF, mantendo o controle individual de status, toalhas, hóspedes e observações.
+- **Quartos + Casinha da Vovó (15–17 como unidade única):** destaque visual tanto no painel da recepção (Grade e Tabela) quanto na planilha PDF, controlando status, toalhas, hóspedes e observações.
 - **Seletor de Data & Virada de Dia ("Copiar dia anterior"):** mantém quartos em `Hóspede` como `Hóspede`, promove automaticamente quartos com `Chegada` ontem (`Vago → Check-in hoje` ou `Rotatividade`) para `Hóspede` hoje e preserva quartos `Bloqueados`.
 - **PDF A4 da Governança (`jspdf` + `jspdf-autotable`):** geração client-side de alto contraste, otimizada para caber em 1 folha A4 com barra de resumo, mapeamento estrito de `Status` e `Previsão de Check-in`, destaque da Casinha da Vovó e caixas de check vetoriais (`☐`).
 - **Bloqueio Leve por PIN (`VITE_APP_PIN`):** proteção simples compartilhada para os computadores da recepção.

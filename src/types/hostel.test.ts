@@ -14,16 +14,19 @@ import {
   type RoomWithStatus,
 } from './hostel'
 
-describe('Estrutura dos 27 quartos (Iguassu Eco Hostel)', () => {
-  it('possui exatamente 27 quartos numerados de 01 a 27', () => {
-    expect(DEFAULT_ROOMS).toHaveLength(27)
+describe('Estrutura dos quartos (Iguassu Eco Hostel)', () => {
+  it('possui 25 unidades (01–14, Casinha da Vovó 15–17 e 18–27)', () => {
+    expect(DEFAULT_ROOMS).toHaveLength(25)
     expect(DEFAULT_ROOMS[0].room_number).toBe('01')
-    expect(DEFAULT_ROOMS[26].room_number).toBe('27')
+    expect(DEFAULT_ROOMS[14].id).toBe(15)
+    expect(DEFAULT_ROOMS[14].room_number).toBe('15–17')
+    expect(DEFAULT_ROOMS[24].room_number).toBe('27')
   })
 
-  it('marca apenas os quartos 15, 16 e 17 como Casinha da Vovó', () => {
+  it('marca apenas a unidade 15–17 como Casinha da Vovó', () => {
     const casinha = DEFAULT_ROOMS.filter((r) => r.group_name === CASINHA_DA_VOVO_GROUP)
-    expect(casinha.map((r) => r.id)).toEqual([15, 16, 17])
+    expect(casinha.map((r) => r.id)).toEqual([15])
+    expect(casinha.map((r) => r.room_number)).toEqual(['15–17'])
   })
 })
 

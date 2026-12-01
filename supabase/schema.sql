@@ -5,32 +5,41 @@
 -- Ele é idempotente: pode ser executado novamente com segurança.
 -- ============================================================================
 
--- 1. Tabela de Quartos (01 a 27)
+-- 1. Tabela de Quartos (01–14, Casinha da Vovó 15–17 como unidade única, 18–27)
 create table if not exists public.rooms (
   id smallint primary key check (id between 1 and 27),
   room_number text not null unique,
   group_name text null,
-  sort_order smallint not null unique
+  sort_order smallint not null unique,
+  is_active boolean not null default true
 );
 
-comment on table public.rooms is 'Cadastro fixo dos 27 quartos do Iguassu Eco Hostel (15-17: Casinha da Vovó).';
+alter table public.rooms
+  add column if not exists is_active boolean not null default true;
 
--- Pré-popula os 27 quartos, destacando 15, 16 e 17 como "Casinha da Vovó"
-insert into public.rooms (id, room_number, group_name, sort_order)
+comment on table public.rooms is 'Cadastro fixo das 25 unidades ativas do Iguassu Eco Hostel (01–14, 15–17 Casinha da Vovó, 18–27).';
+
+-- Pré-popula os quartos individuais (01–14, 18–27) e a Casinha da Vovó (id 15, "15–17") como unidade única
+insert into public.rooms (id, room_number, group_name, sort_order, is_active)
 select
   n::smallint as id,
-  lpad(n::text, 2, '0') as room_number,
   case
-    when n between 15 and 17 then 'Casinha da Vovó'
+    when n = 15 then '15–17'
+    else lpad(n::text, 2, '0')
+  end as room_number,
+  case
+    when n = 15 then 'Casinha da Vovó'
     else null
   end as group_name,
-  n::smallint as sort_order
+  n::smallint as sort_order,
+  n not in (16, 17) as is_active
 from generate_series(1, 27) as n
 on conflict (id) do update
 set
   room_number = excluded.room_number,
   group_name  = excluded.group_name,
-  sort_order  = excluded.sort_order;
+  sort_order  = excluded.sort_order,
+  is_active   = excluded.is_active;
 
 -- 2. Tabela de Status Diário dos Quartos
 create table if not exists public.daily_status (

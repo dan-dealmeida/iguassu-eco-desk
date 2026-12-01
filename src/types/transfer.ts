@@ -47,9 +47,9 @@ export interface MonthlyTransferSalesSummary {
   month: number
   confirmedCount: number
   totalSales: number
-  halfBase: number // 50% das vendas
-  commissionPool: number // 30% de 50% (15% das vendas)
-  individualCommission: number // (30% de 50%) / 5 (3% das vendas)
+  hostelCommissionBase: number // 30% das vendas (comissão total do hostel)
+  commissionPool: number // metade dos 30% (15% das vendas — parte da staff da recepção)
+  individualCommission: number // metade dos 30% dividido por 5 (3% das vendas por recepcionista)
   receptionists: ReceptionistSalesRow[]
   otherSales: ReceptionistSalesRow | null
 }
@@ -72,7 +72,8 @@ function normalizeSellerKey(raw: string): string {
 
 /**
  * Calcula o resumo mensal de vendas de transfers confirmados e a comissão individual:
- * 30% de 50% (= 15% do total) dividido igualmente entre os 5 recepcionistas (= 3% cada).
+ * A comissão do hostel é 30% das vendas; metade (15% das vendas) fica no hostel
+ * e a outra metade (15% das vendas) é dividida igualmente entre os 5 recepcionistas (3% cada).
  */
 export function computeMonthlyTransferSales(
   transfers: TransferItem[],
@@ -88,10 +89,10 @@ export function computeMonthlyTransferSales(
     confirmedInMonth.reduce((sum, item) => sum + Math.max(0, item.price), 0) * 100,
   ) / 100
 
-  const halfBase = Math.round(totalSales * 0.5 * 100) / 100
-  const commissionPool = Math.round(totalSales * 0.5 * 0.3 * 100) / 100
+  const hostelCommissionBase = Math.round(totalSales * 0.3 * 100) / 100
+  const commissionPool = Math.round(hostelCommissionBase * 0.5 * 100) / 100
   const individualCommission =
-    Math.round(((totalSales * 0.5 * 0.3) / RECEPTIONISTS.length) * 100) / 100
+    Math.round((commissionPool / RECEPTIONISTS.length) * 100) / 100
 
   const canonicalLookup = new Map<string, ReceptionistName>(
     RECEPTIONISTS.map((name) => [normalizeSellerKey(name), name]),
@@ -148,7 +149,7 @@ export function computeMonthlyTransferSales(
     month,
     confirmedCount: confirmedInMonth.length,
     totalSales,
-    halfBase,
+    hostelCommissionBase,
     commissionPool,
     individualCommission,
     receptionists,

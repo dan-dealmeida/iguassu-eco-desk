@@ -59,7 +59,7 @@ export function TransferSalesPanel({
               {formatBrlCurrency(summary.totalSales)}
             </p>
             <p className="text-[11px] text-emerald-800/85 mt-0.5">
-              Base 50%: {formatBrlCurrency(summary.halfBase)}
+              Comissão Hostel (30%): {formatBrlCurrency(summary.hostelCommissionBase)}
             </p>
           </div>
           <div className="h-9 w-9 rounded-lg bg-emerald-200/70 text-emerald-900 flex items-center justify-center shrink-0">
@@ -70,13 +70,13 @@ export function TransferSalesPanel({
         <div className="rounded-xl border border-violet-200 bg-violet-50/70 p-3.5 flex items-center justify-between gap-2">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wider text-violet-800">
-              Comissão Total Equipe
+              Comissão Staff Recepção
             </p>
             <p className="text-xl font-extrabold text-stone-900 leading-tight mt-0.5">
               {formatBrlCurrency(summary.commissionPool)}
             </p>
             <p className="text-[11px] text-violet-800/85 mt-0.5">
-              30% de 50% (15% das vendas)
+              Metade dos 30% (outra metade fica no hostel)
             </p>
           </div>
           <div className="h-9 w-9 rounded-lg bg-violet-200/70 text-violet-900 flex items-center justify-center shrink-0">

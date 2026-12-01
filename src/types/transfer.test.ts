@@ -192,8 +192,8 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
     expect(RECEPTIONISTS).toEqual(['Anaclara', 'Isabella', 'Mayrow', 'Guilherme', 'Daniel'])
     expect(result.confirmedCount).toBe(2)
     expect(result.totalSales).toBe(1000)
-    expect(result.halfBase).toBe(500)
-    expect(result.commissionPool).toBe(150) // 30% de 50%
+    expect(result.hostelCommissionBase).toBe(300) // 30% das vendas
+    expect(result.commissionPool).toBe(150) // metade dos 30% para a staff (15% das vendas)
     expect(result.individualCommission).toBe(30) // 150 / 5
     expect(result.otherSales).toBeNull()
 

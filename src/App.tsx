@@ -9,12 +9,14 @@ import {
   FileDown,
   Home,
   Info,
+  Map as MapIcon,
   RefreshCw,
   StickyNote,
 } from 'lucide-react'
 import { ChecklistView } from './components/ChecklistView'
 import { ConfirmRolloverModal } from './components/ConfirmRolloverModal'
 import { HeaderBar, type ViewMode } from './components/HeaderBar'
+import { HostelMap3DView } from './components/HostelMap3DView'
 import { NotesView } from './components/NotesView'
 import { PinGate, clearPinUnlock, isPinUnlocked } from './components/PinGate'
 import { RoomCard } from './components/RoomCard'
@@ -59,6 +61,7 @@ import {
   type SyncState,
 } from './types/hostel'
 import type { ReceptionNote, ReceptionNoteInput } from './types/note'
+import { computeOccupancySummary } from './types/occupancy'
 import type { TransferInput, TransferItem } from './types/transfer'
 import {
   formatBrDate,
@@ -87,7 +90,7 @@ export default function App() {
   const [savingRoomIds, setSavingRoomIds] = useState<Set<number>>(new Set())
   const [isCopyingPrevious, setIsCopyingPrevious] = useState(false)
   const [showRolloverModal, setShowRolloverModal] = useState(false)
-  const [activeTab, setActiveTab] = useState<'rooms' | 'checklist' | 'transfer' | 'notes'>('rooms')
+  const [activeTab, setActiveTab] = useState<'rooms' | 'map3d' | 'checklist' | 'transfer' | 'notes'>('rooms')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [activeFilter, setActiveFilter] = useState<QuickFilter>('all')
   const [toast, setToast] = useState<ToastMessage | null>(null)
@@ -468,6 +471,11 @@ export default function App() {
     [roomsWithStatus],
   )
 
+  const occupancySummary = useMemo(
+    () => computeOccupancySummary(roomsWithStatus),
+    [roomsWithStatus],
+  )
+
   const filteredRooms = useMemo(() => {
     if (activeFilter === 'all') return roomsWithStatus
     return roomsWithStatus.filter(({ status }) => {
@@ -632,6 +640,28 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => setActiveTab('map3d')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
+                activeTab === 'map3d'
+                  ? 'bg-white text-emerald-900 shadow-xs'
+                  : 'text-stone-600 hover:text-stone-900'
+              }`}
+            >
+              <MapIcon className="h-4 w-4" />
+              Mapa 3D
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                  occupancySummary.occupiedNow > 0
+                    ? 'bg-sky-100 text-sky-900'
+                    : 'bg-stone-100 text-stone-600'
+                }`}
+              >
+                {occupancySummary.occupiedNow}/{occupancySummary.totalRooms}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setActiveTab('checklist')}
               className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
                 activeTab === 'checklist'
@@ -748,6 +778,14 @@ export default function App() {
             onUpdateTransfer={handleUpdateTransfer}
             onDeleteTransfer={handleDeleteTransfer}
             onNotify={showToast}
+          />
+        ) : activeTab === 'map3d' ? (
+          <HostelMap3DView
+            roomsWithStatus={roomsWithStatus}
+            savingRoomIds={savingRoomIds}
+            onPatchChange={handlePatchChange}
+            onGoToChecklist={() => setActiveTab('checklist')}
+            onGoToRooms={() => setActiveTab('rooms')}
           />
         ) : activeTab === 'checklist' ? (
           <ChecklistView

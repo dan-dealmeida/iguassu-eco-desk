@@ -9,7 +9,6 @@ import {
   Clock,
   Copy,
   DollarSign,
-  Info,
   MapPin,
   Minus,
   Pencil,
@@ -45,11 +44,6 @@ import {
 } from '../utils/date'
 
 const WEEKDAY_HEADERS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
-
-const FOZ_AIRPORT_ADVANCE_SLOTS = Array.from(
-  { length: 24 },
-  (_, hour) => `${String(hour).padStart(2, '0')}:30`,
-)
 
 interface TransferViewProps {
   selectedDate: string
@@ -575,9 +569,8 @@ export function TransferView({
           2. ÁREA PRINCIPAL: FORMULÁRIO (ESQ) + PENDENTES & CALENDÁRIO (DIR)
          ===================================================================== */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
-        {/* COLUNA ESQUERDA: GERADOR / FORMULÁRIO DE TRANSFER + REGRAS */}
-        <div className="xl:col-span-5 space-y-4">
-          <section className="rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs space-y-4">
+        {/* COLUNA ESQUERDA: GERADOR / FORMULÁRIO DE TRANSFER */}
+        <section className="xl:col-span-5 rounded-2xl border border-stone-200 bg-white p-4 shadow-2xs space-y-4">
           <div className="flex items-center justify-between gap-2 border-b border-stone-100 pb-3">
             <div>
               <h2 className="text-sm font-bold text-stone-900">
@@ -922,81 +915,7 @@ export function TransferView({
               </div>
             </div>
           )}
-          </section>
-
-          {/* Guia Rápido: Horários Aeroporto de Foz & Regras de Passeio Regular */}
-          <section className="rounded-2xl border border-sky-200 bg-white p-4 shadow-2xs space-y-3">
-            <div className="flex items-center gap-2 border-b border-stone-100 pb-2.5">
-              <div className="h-7 w-7 rounded-lg bg-sky-100 text-sky-800 flex items-center justify-center shrink-0">
-                <Info className="h-4 w-4" />
-              </div>
-              <div>
-                <h3 className="text-xs sm:text-sm font-bold text-stone-900 leading-tight">
-                  Horários & Regras de Transfer
-                </h3>
-                <p className="text-[11px] text-stone-500">
-                  Clique em um horário para preencher o formulário acima
-                </p>
-              </div>
-            </div>
-
-            {/* Horários Aeroporto de Foz */}
-            <div className="space-y-1.5">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-sky-900">
-                Aeroporto de Foz — Agendamento antecipado
-              </p>
-              <div className="grid grid-cols-6 sm:grid-cols-8 gap-1">
-                {FOZ_AIRPORT_ADVANCE_SLOTS.map((slot) => (
-                  <button
-                    key={slot}
-                    type="button"
-                    onClick={() => setTransferTime(slot)}
-                    className={`rounded-lg border px-1.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
-                      transferTime === slot
-                        ? 'bg-sky-700 border-sky-700 text-white shadow-2xs'
-                        : 'bg-sky-50/70 border-sky-200 text-sky-950 hover:bg-sky-100'
-                    }`}
-                  >
-                    {slot}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Horários do Regular */}
-            <div className="rounded-xl bg-emerald-50/80 border border-emerald-200 px-3 py-2 flex items-center justify-between gap-2 text-xs">
-              <span className="font-bold text-emerald-950">Horários do Regular</span>
-              <span className="font-semibold text-emerald-800">
-                08h00 às 16h00 (padrão / regular)
-              </span>
-            </div>
-
-            {/* 1º e 2º Avisos Operacionais */}
-            <div className="space-y-2 text-xs text-stone-700 leading-relaxed">
-              <div className="rounded-xl bg-stone-50 border border-stone-200 p-2.5">
-                <p className="font-bold text-stone-900">
-                  1º · Passeio Cat. Argentina (saída 08:00 do Hostel)
-                </p>
-                <p className="text-[11px] text-stone-600 mt-0.5">
-                  Retorno fixo da Argentina às <strong>15:00 (03:00 PM)</strong>, pois vai com
-                  outros pax. Os que saem de vendas de última hora conseguem combinar com os
-                  pax o retorno.
-                </p>
-              </div>
-
-              <div className="rounded-xl bg-amber-50/90 border border-amber-300 p-2.5">
-                <p className="font-bold text-amber-950">
-                  2º · Datas sem passeio regular (24/12, 25/12, 31/12 e 01/01)
-                </p>
-                <p className="text-[11px] text-amber-900 mt-0.5">
-                  Nestas datas <strong>não há passeio regular</strong> para as Cataratas
-                  Argentinas — trabalhamos com os <strong>transfers normalmente</strong> (somente
-                  passeios regulares não operam). Nos demais dias segue normal.
-                </p>
-              </div>
-            </div>
-          </section>
-        </div>
+        </section>
 
         {/* COLUNA DIREITA: AGUARDANDO CONFIRMAÇÃO + CALENDÁRIO MENSAL */}
         <div className="xl:col-span-7 space-y-4">

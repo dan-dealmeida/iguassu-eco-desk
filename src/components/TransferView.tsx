@@ -111,6 +111,7 @@ export function TransferView({
   const [destination, setDestination] = useState('')
   const [transferDate, setTransferDate] = useState(selectedDate)
   const [transferTime, setTransferTime] = useState('09:00')
+  const [returnTime, setReturnTime] = useState('')
   const [guestName, setGuestName] = useState('')
   const [passengers, setPassengers] = useState(2)
   const [priceText, setPriceText] = useState('')
@@ -197,6 +198,7 @@ export function TransferView({
     setDestination('')
     setTransferDate(keepDate)
     setTransferTime('09:00')
+    setReturnTime('')
     setGuestName('')
     setPassengers(2)
     setPriceText('')
@@ -212,6 +214,7 @@ export function TransferView({
     setDestination(item.destination)
     setTransferDate(item.transfer_date)
     setTransferTime(item.transfer_time)
+    setReturnTime(item.return_time ?? '')
     setGuestName(item.guest_name)
     setPassengers(item.passengers)
     setPriceText(item.price > 0 ? String(item.price).replace('.', ',') : '')
@@ -230,6 +233,7 @@ export function TransferView({
     const payload: TransferInput = {
       transfer_date: transferDate,
       transfer_time: transferTime,
+      return_time: returnTime.trim(),
       guest_name: guestName.trim(),
       passengers: Math.max(1, Math.min(60, passengers)),
       origin: origin.trim(),
@@ -462,6 +466,11 @@ export function TransferView({
                       <span className="block text-sm font-extrabold text-emerald-950 leading-none">
                         {item.transfer_time}
                       </span>
+                      {item.return_time && (
+                        <span className="block text-[10px] font-bold text-teal-800 mt-0.5 leading-none">
+                          Volta {item.return_time}
+                        </span>
+                      )}
                       <span className="block text-[10px] font-semibold text-emerald-700 mt-0.5">
                         {item.passengers} {item.passengers === 1 ? 'pax' : 'pax'}
                       </span>
@@ -672,8 +681,8 @@ export function TransferView({
               </div>
             </div>
 
-            {/* Data & Horário */}
-            <div className="grid grid-cols-2 gap-2.5">
+            {/* Data, Horário de Ida & Volta (opcional) */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label className="block text-xs font-semibold text-stone-700 mb-1">
                   Data *
@@ -703,6 +712,33 @@ export function TransferView({
                     onChange={(e) => setTransferTime(e.target.value)}
                     className="w-full rounded-xl border border-stone-300 bg-stone-50/60 focus:bg-white pl-8 pr-2.5 py-2 text-xs font-medium text-stone-900 focus:border-emerald-600 focus:outline-none"
                   />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-stone-700 mb-1">
+                  Volta <span className="font-normal text-stone-400">(opcional)</span>
+                </label>
+                <div className="relative">
+                  <Clock className="h-3.5 w-3.5 text-teal-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="time"
+                    value={returnTime}
+                    onChange={(e) => setReturnTime(e.target.value)}
+                    aria-label="Horário de volta opcional"
+                    className="w-full rounded-xl border border-stone-300 bg-stone-50/60 focus:bg-white pl-8 pr-7 py-2 text-xs font-medium text-stone-900 focus:border-teal-600 focus:outline-none"
+                  />
+                  {returnTime && (
+                    <button
+                      type="button"
+                      onClick={() => setReturnTime('')}
+                      title="Limpar horário de volta"
+                      aria-label="Limpar horário de volta"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-stone-400 hover:text-stone-700 cursor-pointer"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -948,6 +984,7 @@ export function TransferView({
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="rounded-md bg-amber-900 text-white px-2 py-0.5 text-[11px] font-bold">
                               {formatBrDate(item.transfer_date)} · {item.transfer_time}
+                              {item.return_time ? ` (Volta ${item.return_time})` : ''}
                             </span>
                             <span className="text-xs font-bold text-stone-900">
                               {item.guest_name}
@@ -1148,7 +1185,9 @@ export function TransferView({
                           key={t.id}
                           className="truncate rounded bg-emerald-100 border border-emerald-200 px-1 py-0.5 text-[9px] font-semibold text-emerald-950 leading-tight"
                         >
-                          {t.transfer_time} {t.guest_name.split(' ')[0]}
+                          {t.transfer_time}
+                          {t.return_time ? `–${t.return_time}` : ''}{' '}
+                          {t.guest_name.split(' ')[0]}
                         </div>
                       ))}
                       {confirmedCount > 2 && (

@@ -72,6 +72,28 @@ import {
 } from './utils/date'
 import { generateHousekeepingPdf } from './utils/pdfGenerator'
 
+const NOTES_LAST_SEEN_KEY = 'iguassu_eco_hostel_notes_last_seen_v1'
+
+function readNotesLastSeen(): string {
+  try {
+    const saved = localStorage.getItem(NOTES_LAST_SEEN_KEY)
+    if (saved) return saved
+    const now = new Date().toISOString()
+    localStorage.setItem(NOTES_LAST_SEEN_KEY, now)
+    return now
+  } catch {
+    return new Date().toISOString()
+  }
+}
+
+function writeNotesLastSeen(iso: string): void {
+  try {
+    localStorage.setItem(NOTES_LAST_SEEN_KEY, iso)
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 interface ToastMessage {
   id: number
   type: 'success' | 'error' | 'info'
@@ -101,6 +123,7 @@ export default function App() {
   )
   const [notes, setNotes] = useState<ReceptionNote[]>([])
   const [isNotesLoading, setIsNotesLoading] = useState(false)
+  const [notesLastSeenAt, setNotesLastSeenAt] = useState<string>(() => readNotesLastSeen())
 
   // Timers de debounce por quarto para edição de texto sem sobrecarregar o banco
   const debounceTimersRef = useRef<Map<number, number>>(new Map())
@@ -108,6 +131,9 @@ export default function App() {
   const pendingLocalWritesRef = useRef<Map<number, number>>(new Map())
   const statusMapRef = useRef<Record<number, DailyStatus>>(statusMap)
   statusMapRef.current = statusMap
+  const activeTabRef = useRef(activeTab)
+  activeTabRef.current = activeTab
+  const knownNoteIdsRef = useRef<Set<string>>(new Set())
 
   const showToast = useCallback((type: ToastMessage['type'], text: string) => {
     const id = Date.now()
@@ -300,10 +326,13 @@ export default function App() {
 
     fetchNotes()
       .then((loaded) => {
-        if (active) setNotes(loaded)
+        if (active) {
+          knownNoteIdsRef.current = new Set(loaded.map((n) => n.id))
+          setNotes(loaded)
+        }
       })
       .catch((err) => {
-        if (active && activeTab === 'notes') {
+        if (active && activeTabRef.current === 'notes') {
           showToast(
             'error',
             err instanceof Error ? err.message : 'Erro ao carregar notas.',
@@ -316,6 +345,9 @@ export default function App() {
 
     const unsubscribe = subscribeToNotes({
       onUpsert: (incoming) => {
+        const isBrandNew = !knownNoteIdsRef.current.has(incoming.id)
+        knownNoteIdsRef.current.add(incoming.id)
+
         setNotes((prev) => {
           const exists = prev.some((item) => item.id === incoming.id)
           if (exists) {
@@ -323,8 +355,25 @@ export default function App() {
           }
           return [incoming, ...prev]
         })
+
+        if (isBrandNew) {
+          if (activeTabRef.current === 'notes') {
+            const now = new Date().toISOString()
+            setNotesLastSeenAt(now)
+            writeNotesLastSeen(now)
+          } else {
+            const preview = incoming.title.trim() || incoming.content.trim().slice(0, 45)
+            showToast(
+              'info',
+              preview
+                ? `Nova nota na recepção: "${preview}"`
+                : 'Nova nota adicionada na aba Notas!',
+            )
+          }
+        }
       },
       onDelete: (deletedId) => {
+        knownNoteIdsRef.current.delete(deletedId)
         setNotes((prev) => prev.filter((item) => item.id !== deletedId))
       },
     })
@@ -335,14 +384,34 @@ export default function App() {
     }
   }, [unlocked, showToast])
 
+  // Ao abrir a aba Notas, marca todas as notas atuais como visualizadas
+  useEffect(() => {
+    if (activeTab !== 'notes') return
+    const now = new Date().toISOString()
+    setNotesLastSeenAt(now)
+    writeNotesLastSeen(now)
+  }, [activeTab, notes.length])
+
+  const unreadNotesCount = useMemo(() => {
+    if (activeTab === 'notes') return 0
+    return notes.filter((note) => {
+      const ts = note.created_at ?? note.updated_at ?? ''
+      return ts > notesLastSeenAt
+    }).length
+  }, [notes, notesLastSeenAt, activeTab])
+
   const handleCreateNote = useCallback(async (input: ReceptionNoteInput) => {
     const created = await createNote(input)
+    knownNoteIdsRef.current.add(created.id)
     setNotes((prev) => {
       if (prev.some((item) => item.id === created.id)) {
         return prev.map((item) => (item.id === created.id ? created : item))
       }
       return [created, ...prev]
     })
+    const now = new Date().toISOString()
+    setNotesLastSeenAt(now)
+    writeNotesLastSeen(now)
     return created
   }, [])
 
@@ -625,11 +694,10 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('rooms')}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'rooms'
-                  ? 'bg-white text-emerald-900 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'rooms'
+                ? 'bg-white text-emerald-900 shadow-xs'
+                : 'text-stone-600 hover:text-stone-900'
+                }`}
             >
               <BedDouble className="h-4 w-4" />
               Quartos
@@ -640,45 +708,21 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('map3d')}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'map3d'
-                  ? 'bg-white text-emerald-900 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
-            >
-              <MapIcon className="h-4 w-4" />
-              Mapa 3D
-              <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                  occupancySummary.occupiedNow > 0
-                    ? 'bg-sky-100 text-sky-900'
-                    : 'bg-stone-100 text-stone-600'
-                }`}
-              >
-                {occupancySummary.occupiedNow}/{occupancySummary.totalRooms}
-              </span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setActiveTab('checklist')}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'checklist'
-                  ? 'bg-white text-emerald-900 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'checklist'
+                ? 'bg-white text-emerald-900 shadow-xs'
+                : 'text-stone-600 hover:text-stone-900'
+                }`}
             >
               <ClipboardCheck className="h-4 w-4" />
               Checklist (Saídas & Chegadas)
               {checklistSummary.checkoutTotal + checklistSummary.checkinTotal > 0 && (
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                    checklistSummary.checkoutDone + checklistSummary.checkinDone ===
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${checklistSummary.checkoutDone + checklistSummary.checkinDone ===
                     checklistSummary.checkoutTotal + checklistSummary.checkinTotal
-                      ? 'bg-emerald-100 text-emerald-800'
-                      : 'bg-amber-100 text-amber-900'
-                  }`}
+                    ? 'bg-emerald-100 text-emerald-800'
+                    : 'bg-amber-100 text-amber-900'
+                    }`}
                 >
                   {checklistSummary.checkoutDone + checklistSummary.checkinDone}/
                   {checklistSummary.checkoutTotal + checklistSummary.checkinTotal}
@@ -688,12 +732,48 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('transfer')}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'transfer'
-                  ? 'bg-white text-emerald-900 shadow-xs'
+              onClick={() => setActiveTab('notes')}
+              className={`relative inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'notes'
+                ? 'bg-white text-emerald-900 shadow-xs'
+                : unreadNotesCount > 0
+                  ? 'bg-rose-50 text-rose-900 ring-1 ring-rose-300 hover:bg-rose-100'
                   : 'text-stone-600 hover:text-stone-900'
-              }`}
+                }`}
+            >
+              <StickyNote
+                className={`h-4 w-4 ${unreadNotesCount > 0 ? 'text-rose-600' : ''}`}
+              />
+              Notas
+              {notes.length > 0 && (
+                <span
+                  className={`inline-flex items-center justify-center min-w-5 h-5 rounded-full px-1.5 text-[11px] font-extrabold shadow-2xs ${unreadNotesCount > 0
+                    ? 'bg-rose-600 text-white'
+                    : 'bg-amber-500 text-white'
+                    }`}
+                >
+                  {notes.length}
+                </span>
+              )}
+              {unreadNotesCount > 0 && (
+                <>
+                  <span className="rounded-full bg-rose-100 border border-rose-300 px-1.5 py-0.5 text-[10px] font-extrabold text-rose-700">
+                    +{unreadNotesCount} {unreadNotesCount === 1 ? 'nova' : 'novas'}
+                  </span>
+                  <span className="absolute -top-1 -right-1 flex h-3 w-3">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-3 w-3 bg-rose-600 ring-2 ring-white" />
+                  </span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('transfer')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'transfer'
+                ? 'bg-white text-emerald-900 shadow-xs'
+                : 'text-stone-600 hover:text-stone-900'
+                }`}
             >
               <Car className="h-4 w-4" />
               Transfer
@@ -711,20 +791,22 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setActiveTab('notes')}
-              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${
-                activeTab === 'notes'
-                  ? 'bg-white text-emerald-900 shadow-xs'
-                  : 'text-stone-600 hover:text-stone-900'
-              }`}
+              onClick={() => setActiveTab('map3d')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'map3d'
+                ? 'bg-white text-emerald-900 shadow-xs'
+                : 'text-stone-600 hover:text-stone-900'
+                }`}
             >
-              <StickyNote className="h-4 w-4" />
-              Notas
-              {notes.length > 0 && (
-                <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[10px] font-bold text-stone-700">
-                  {notes.length}
-                </span>
-              )}
+              <MapIcon className="h-4 w-4" />
+              Mapa 3D
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${occupancySummary.occupiedNow > 0
+                  ? 'bg-sky-100 text-sky-900'
+                  : 'bg-stone-100 text-stone-600'
+                  }`}
+              >
+                {occupancySummary.occupiedNow}/{occupancySummary.totalRooms}
+              </span>
             </button>
           </div>
 
@@ -920,13 +1002,12 @@ export default function App() {
       {toast && (
         <div className="fixed bottom-4 right-4 z-50 max-w-sm">
           <div
-            className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-lg ${
-              toast.type === 'success'
-                ? 'bg-emerald-900 border-emerald-700 text-white'
-                : toast.type === 'error'
-                  ? 'bg-rose-900 border-rose-700 text-white'
-                  : 'bg-stone-900 border-stone-700 text-white'
-            }`}
+            className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-lg ${toast.type === 'success'
+              ? 'bg-emerald-900 border-emerald-700 text-white'
+              : toast.type === 'error'
+                ? 'bg-rose-900 border-rose-700 text-white'
+                : 'bg-stone-900 border-stone-700 text-white'
+              }`}
           >
             {toast.type === 'success' ? (
               <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />

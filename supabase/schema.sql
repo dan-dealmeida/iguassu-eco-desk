@@ -159,6 +159,7 @@ create table if not exists public.transfers (
   id uuid primary key default gen_random_uuid(),
   transfer_date date not null,
   transfer_time text not null check (transfer_time ~ '^\d{2}:\d{2}$'),
+  return_time text not null default '' check (return_time = '' or return_time ~ '^\d{2}:\d{2}$'),
   guest_name text not null check (char_length(trim(guest_name)) > 0),
   passengers smallint not null default 1 check (passengers between 1 and 60),
   origin text not null check (char_length(trim(origin)) > 0),
@@ -174,7 +175,9 @@ create table if not exists public.transfers (
 );
 
 alter table public.transfers
-  add column if not exists sold_by text not null default '';
+  add column if not exists sold_by text not null default '',
+  add column if not exists return_time text not null default ''
+    check (return_time = '' or return_time ~ '^\d{2}:\d{2}$');
 
 comment on table public.transfers is 'Agendamentos e solicitações de transfer de hóspedes do Iguassu Eco Hostel.';
 

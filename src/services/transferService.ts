@@ -9,12 +9,13 @@ import {
 const LOCAL_TRANSFERS_KEY = 'iguassu_eco_hostel_transfers_v1'
 
 const TRANSFER_SELECT =
-  'id, transfer_date, transfer_time, guest_name, passengers, origin, stops, destination, price, flight_number, sold_by, notes, status, created_at, updated_at'
+  'id, transfer_date, transfer_time, return_time, guest_name, passengers, origin, stops, destination, price, flight_number, sold_by, notes, status, created_at, updated_at'
 
 interface RawTransferRow {
   id: string
   transfer_date: string
   transfer_time: string
+  return_time?: string | null
   guest_name: string
   passengers: number | string
   origin: string
@@ -35,6 +36,7 @@ function normalizeTransferRow(raw: RawTransferRow): TransferItem {
     id: raw.id,
     transfer_date: raw.transfer_date,
     transfer_time: (raw.transfer_time ?? '08:00').slice(0, 5),
+    return_time: (raw.return_time ?? '').trim().slice(0, 5),
     guest_name: raw.guest_name ?? '',
     passengers: Math.max(1, Math.min(60, Number(raw.passengers) || 1)),
     origin: raw.origin ?? '',
@@ -127,6 +129,7 @@ export async function createTransfer(input: TransferInput): Promise<TransferItem
   const payload = {
     transfer_date: input.transfer_date,
     transfer_time: input.transfer_time.slice(0, 5),
+    return_time: (input.return_time ?? '').trim().slice(0, 5),
     guest_name: input.guest_name.trim(),
     passengers: Math.max(1, Math.min(60, Math.round(Number(input.passengers) || 1))),
     origin: input.origin.trim(),
@@ -172,6 +175,9 @@ export async function updateTransfer(
   const payload: Record<string, unknown> = {}
   if (patch.transfer_date !== undefined) payload.transfer_date = patch.transfer_date
   if (patch.transfer_time !== undefined) payload.transfer_time = patch.transfer_time.slice(0, 5)
+  if (patch.return_time !== undefined) {
+    payload.return_time = patch.return_time.trim().slice(0, 5)
+  }
   if (patch.guest_name !== undefined) payload.guest_name = patch.guest_name.trim()
   if (patch.passengers !== undefined) {
     payload.passengers = Math.max(1, Math.min(60, Math.round(Number(patch.passengers) || 1)))

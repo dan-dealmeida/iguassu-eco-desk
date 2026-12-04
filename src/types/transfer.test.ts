@@ -30,6 +30,7 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
     const text = buildTransferConfirmationWhatsappText({
       transfer_date: '2026-11-27',
       transfer_time: '02:30',
+      return_time: '',
       guest_name: 'Daniel Toffoli',
       passengers: 2,
       origin: 'Hostel',
@@ -57,6 +58,7 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
     const withStopsAndFlight = buildTransferConfirmationWhatsappText({
       transfer_date: '2026-11-27',
       transfer_time: '14:30',
+      return_time: '18:00',
       guest_name: 'João Silva',
       passengers: 3,
       origin: 'Aeroporto IGU',
@@ -69,6 +71,7 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
     })
 
     expect(withStopsAndFlight).toContain('*Aeroporto IGU - Câmbio - Hostel*')
+    expect(withStopsAndFlight).toContain('Volta - 18:00')
     expect(withStopsAndFlight).toContain('Voo - LA3456')
     expect(withStopsAndFlight).toContain('Obs - 2 malas grandes')
     expect(withStopsAndFlight).toContain('Venda - Daniel')
@@ -80,6 +83,7 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
         id: '2',
         transfer_date: '2026-11-27',
         transfer_time: '15:00',
+        return_time: '',
         guest_name: 'Carlos',
         passengers: 2,
         origin: 'Aeroporto IGU',
@@ -95,6 +99,7 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
         id: '1',
         transfer_date: '2026-11-27',
         transfer_time: '08:30',
+        return_time: '16:00',
         guest_name: 'Ana',
         passengers: 4,
         origin: 'Hostel',
@@ -111,6 +116,7 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
     const text = buildDailyTransfersWhatsappText('2026-11-27', items)
     expect(text).toContain('*Transfers do dia - 27/11/2026*')
     expect(text.indexOf('Horário - 08:30')).toBeLessThan(text.indexOf('Horário - 15:00'))
+    expect(text).toContain('Volta - 16:00')
     expect(text).toContain('Voo - G3 1422')
     expect(text).toContain('Venda - Isabella')
     expect(text).toContain('Venda - May')
@@ -128,6 +134,7 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
         id: '1',
         transfer_date: '2026-11-10',
         transfer_time: '09:00',
+        return_time: '',
         guest_name: 'Hóspede 1',
         passengers: 2,
         origin: 'Hostel',
@@ -143,6 +150,7 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
         id: '2',
         transfer_date: '2026-11-15',
         transfer_time: '14:00',
+        return_time: '',
         guest_name: 'Hóspede 2',
         passengers: 4,
         origin: 'Hostel',
@@ -159,6 +167,7 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
         id: '3',
         transfer_date: '2026-11-20',
         transfer_time: '10:00',
+        return_time: '',
         guest_name: 'Pendente',
         passengers: 2,
         origin: 'Hostel',
@@ -175,6 +184,7 @@ describe('Formatação de rotas e textos de WhatsApp para Transfers', () => {
         id: '4',
         transfer_date: '2026-12-01',
         transfer_time: '08:00',
+        return_time: '',
         guest_name: 'Dezembro',
         passengers: 2,
         origin: 'Hostel',

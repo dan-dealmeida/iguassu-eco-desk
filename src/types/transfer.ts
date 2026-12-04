@@ -6,6 +6,7 @@ export interface TransferItem {
   id: string
   transfer_date: string // YYYY-MM-DD
   transfer_time: string // HH:MM
+  return_time: string // HH:MM opcional (vazio se somente ida)
   guest_name: string
   passengers: number
   origin: string
@@ -238,6 +239,7 @@ export function buildTransferConfirmationWhatsappText(
     TransferItem,
     | 'transfer_date'
     | 'transfer_time'
+    | 'return_time'
     | 'guest_name'
     | 'passengers'
     | 'origin'
@@ -256,6 +258,10 @@ export function buildTransferConfirmationWhatsappText(
     `Nome - ${transfer.guest_name.trim()} (${transfer.passengers} pax)`,
     `Horário - ${transfer.transfer_time}`,
   ]
+
+  if (transfer.return_time.trim()) {
+    lines.push(`Volta - ${transfer.return_time.trim()}`)
+  }
 
   if (transfer.flight_number.trim()) {
     lines.push(`Voo - ${transfer.flight_number.trim()}`)
@@ -290,6 +296,10 @@ export function buildDailyTransfersWhatsappText(
       `Nome - ${item.guest_name.trim()} (${item.passengers} pax)`,
       `Horário - ${item.transfer_time}`,
     ]
+
+    if (item.return_time.trim()) {
+      itemLines.push(`Volta - ${item.return_time.trim()}`)
+    }
 
     if (item.flight_number.trim()) {
       itemLines.push(`Voo - ${item.flight_number.trim()}`)

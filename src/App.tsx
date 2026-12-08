@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   BedDouble,
+  Calculator,
   Car,
   CheckCircle2,
   ClipboardCheck,
@@ -13,6 +14,7 @@ import {
   RefreshCw,
   StickyNote,
 } from 'lucide-react'
+import { CashClosingView } from './components/CashClosingView'
 import { ChecklistView } from './components/ChecklistView'
 import { ConfirmRolloverModal } from './components/ConfirmRolloverModal'
 import { HeaderBar, type ViewMode } from './components/HeaderBar'
@@ -112,7 +114,9 @@ export default function App() {
   const [savingRoomIds, setSavingRoomIds] = useState<Set<number>>(new Set())
   const [isCopyingPrevious, setIsCopyingPrevious] = useState(false)
   const [showRolloverModal, setShowRolloverModal] = useState(false)
-  const [activeTab, setActiveTab] = useState<'rooms' | 'map3d' | 'checklist' | 'transfer' | 'notes'>('rooms')
+  const [activeTab, setActiveTab] = useState<
+    'rooms' | 'map3d' | 'checklist' | 'transfer' | 'notes' | 'cashClosing'
+  >('rooms')
   const [viewMode, setViewMode] = useState<ViewMode>('grid')
   const [activeFilter, setActiveFilter] = useState<QuickFilter>('all')
   const [toast, setToast] = useState<ToastMessage | null>(null)
@@ -808,6 +812,18 @@ export default function App() {
                 {occupancySummary.occupiedNow}/{occupancySummary.totalRooms}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('cashClosing')}
+              className={`inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-bold transition-all cursor-pointer ${activeTab === 'cashClosing'
+                ? 'bg-white text-emerald-900 shadow-xs'
+                : 'text-stone-600 hover:text-stone-900'
+                }`}
+            >
+              <Calculator className="h-4 w-4" />
+              Fechamento de Caixa
+            </button>
           </div>
 
           {activeTab === 'rooms' && (
@@ -838,7 +854,9 @@ export default function App() {
           )}
         </nav>
 
-        {activeTab === 'notes' ? (
+        {activeTab === 'cashClosing' ? (
+          <CashClosingView selectedDate={selectedDate} onNotify={showToast} />
+        ) : activeTab === 'notes' ? (
           <NotesView
             notes={notes}
             isLoading={isNotesLoading}

@@ -21,9 +21,6 @@ export function buildCashClosingPdfRows(
   summary: CashClosingSummary,
   meta: CashClosingMeta,
 ): CashClosingPdfRow[] {
-  const formatDeduction = (cents: number) =>
-    cents > 0 ? `- ${formatBrlFromCents(cents)}` : formatBrlFromCents(0)
-
   return [
     {
       label: 'Dinheiro (R$)',
@@ -42,22 +39,22 @@ export function buildCashClosingPdfRows(
       value: formatBrlFromCents(summary.fields.pix.totalCents),
     },
     {
-      label: 'Total Vendas (Entradas)',
+      label: 'Total Vendas (Ganho do Dia)',
       value: formatBrlFromCents(summary.totalPaymentsCents),
       bold: true,
       shaded: 'light',
     },
     {
       label: 'Valor de Fundo de Caixa',
-      value: formatDeduction(summary.fields.cashFloat.totalCents),
+      value: formatBrlFromCents(summary.fields.cashFloat.totalCents),
     },
     {
       label: 'Conta Hóspede',
-      value: formatDeduction(summary.fields.guestAccount.totalCents),
+      value: formatBrlFromCents(summary.fields.guestAccount.totalCents),
     },
     {
       label: 'Conta de Funcionário',
-      value: formatDeduction(summary.fields.staffAccount.totalCents),
+      value: formatBrlFromCents(summary.fields.staffAccount.totalCents),
     },
     {
       label: 'Sobra/Falta',

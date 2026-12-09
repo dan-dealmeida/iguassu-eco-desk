@@ -43,7 +43,7 @@ describe('parseCurrencyInputToCents', () => {
 })
 
 describe('computeCashClosingSummary', () => {
-  it('sums each payment category, totals all payments, and subtracts deductions', () => {
+  it('sums each payment category as daily revenue and includes accounts/float in total geral without subtracting', () => {
     const data = createEmptyCashClosingData()
     data.cash = [createCashClosingEntry(10000), createCashClosingEntry(5050)]
     data.debit = [createCashClosingEntry(8000)]
@@ -66,7 +66,7 @@ describe('computeCashClosingSummary', () => {
     expect(summary.fields.cashFloat.totalCents).toBe(20000)
     expect(summary.totalDeductionsCents).toBe(27000)
 
-    expect(summary.finalTotalCents).toBe(43050)
+    expect(summary.finalTotalCents).toBe(97050)
   })
 
   it('includes live draft input values in category and grand totals while typing', () => {
@@ -85,7 +85,7 @@ describe('computeCashClosingSummary', () => {
     expect(summary.fields.pix.totalCents).toBe(10000)
     expect(summary.totalPaymentsCents).toBe(22550)
     expect(summary.totalDeductionsCents).toBe(5000)
-    expect(summary.finalTotalCents).toBe(17550)
+    expect(summary.finalTotalCents).toBe(27550)
   })
 })
 
@@ -107,8 +107,8 @@ describe('formatBrlFromCents & clipboard summary', () => {
     expect(text).toContain('Fechamento de Caixa — 08/12/2026')
     expect(text).toContain('Dinheiro: R$ 300,00')
     expect(text).toContain('Pix/Outro: R$ 150,00')
-    expect(text).toContain('Total de Entradas: R$ 450,00')
-    expect(text).toContain('Fundo de Caixa: - R$ 200,00')
-    expect(text).toContain('Total Final do Caixa: R$ 250,00')
+    expect(text).toContain('Total Vendas (Ganho do Dia): R$ 450,00')
+    expect(text).toContain('Fundo de Caixa: R$ 200,00')
+    expect(text).toContain('Total Geral do Caixa: R$ 650,00')
   })
 })

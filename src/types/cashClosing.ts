@@ -211,7 +211,9 @@ export function computeCashClosingSummary(
     (acc, key) => acc + fields[key].totalCents,
     0,
   )
-  const finalTotalCents = totalPaymentsCents - totalDeductionsCents
+  // Conta Hóspede, Conta de Funcionário e Fundo de Caixa não contam como ganho do dia,
+  // mas não subtraem do total geral do caixa.
+  const finalTotalCents = totalPaymentsCents + totalDeductionsCents
 
   return {
     fields,
@@ -238,19 +240,19 @@ export function buildCashClosingClipboardText(
   const lines = [
     `Fechamento de Caixa — ${formatBrDate(dateIso)}`,
     '',
-    'Entradas:',
+    'Ganho do Dia (Vendas):',
     ...PAYMENT_FIELDS.map(
       (key) => `• ${CASH_CLOSING_FIELD_LABELS[key]}: ${formatBrlFromCents(summary.fields[key].totalCents)}`,
     ),
-    `Total de Entradas: ${formatBrlFromCents(summary.totalPaymentsCents)}`,
+    `Total Vendas (Ganho do Dia): ${formatBrlFromCents(summary.totalPaymentsCents)}`,
     '',
-    'Deduções:',
+    'Contas e Fundo de Caixa (não conta como ganho):',
     ...DEDUCTION_FIELDS.map(
-      (key) => `• ${CASH_CLOSING_FIELD_LABELS[key]}: - ${formatBrlFromCents(summary.fields[key].totalCents)}`,
+      (key) => `• ${CASH_CLOSING_FIELD_LABELS[key]}: ${formatBrlFromCents(summary.fields[key].totalCents)}`,
     ),
-    `Total de Deduções: - ${formatBrlFromCents(summary.totalDeductionsCents)}`,
+    `Subtotal Contas e Fundo: ${formatBrlFromCents(summary.totalDeductionsCents)}`,
     '',
-    `Total Final do Caixa: ${formatBrlFromCents(summary.finalTotalCents)}`,
+    `Total Geral do Caixa: ${formatBrlFromCents(summary.finalTotalCents)}`,
   ]
   return lines.join('\n')
 }

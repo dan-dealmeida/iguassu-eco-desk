@@ -12,7 +12,7 @@ import {
   Check,
   Copy,
   CreditCard,
-  MinusCircle,
+  Info,
   Plus,
   Printer,
   QrCode,
@@ -273,7 +273,7 @@ function CategoryCard({
             <p className="text-[11px] text-stone-500">
               {entries.length === 0
                 ? isDeduction
-                  ? 'Reduz do total'
+                  ? 'Não conta como ganho do dia'
                   : 'Nenhum lançamento fixado'
                 : `${entries.length} ${entries.length === 1 ? 'valor' : 'valores'}`}
             </p>
@@ -282,13 +282,11 @@ function CategoryCard({
 
         <div className="text-right shrink-0">
           <div className={`text-base sm:text-lg font-extrabold tabular-nums leading-tight ${visual.totalText}`}>
-            {isDeduction && fieldSummary.totalCents > 0 ? '− ' : ''}
             {formatBrlFromCents(fieldSummary.totalCents)}
           </div>
           {fieldSummary.hasDraftValue && (
             <div className="text-[10px] font-semibold text-stone-500 tabular-nums">
-              inclui {isDeduction ? '−' : '+'}
-              {formatBrlFromCents(fieldSummary.draftCents)}
+              inclui +{formatBrlFromCents(fieldSummary.draftCents)}
             </div>
           )}
         </div>
@@ -546,14 +544,14 @@ export function CashClosingView({ selectedDate, onNotify }: CashClosingViewProps
 
         {/* 3 cartões de totais consolidados */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {/* Soma de todas as somas (Entradas) */}
+          {/* Ganho do Dia (Vendas) */}
           <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 flex flex-col justify-between gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wide text-emerald-900">
-                Total de Entradas
+                Ganho do Dia (Vendas)
               </span>
               <span className="rounded-full bg-emerald-200/80 px-2 py-0.5 text-[10px] font-bold text-emerald-950">
-                Soma geral
+                Entradas
               </span>
             </div>
             <div className="text-2xl font-black text-emerald-900 tabular-nums">
@@ -571,26 +569,24 @@ export function CashClosingView({ selectedDate, onNotify }: CashClosingViewProps
             </div>
           </div>
 
-          {/* Deduções */}
-          <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3.5 flex flex-col justify-between gap-2">
+          {/* Contas e Fundo de Caixa (não contam como ganho do dia) */}
+          <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 flex flex-col justify-between gap-2">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold uppercase tracking-wide text-rose-900">
-                Total de Deduções
+              <span className="text-xs font-bold uppercase tracking-wide text-amber-950">
+                Contas e Fundo de Caixa
               </span>
-              <span className="rounded-full bg-rose-200/80 px-2 py-0.5 text-[10px] font-bold text-rose-950">
-                Reduz do total
+              <span className="rounded-full bg-amber-200/80 px-2 py-0.5 text-[10px] font-bold text-amber-950">
+                Não conta como ganho
               </span>
             </div>
-            <div className="text-2xl font-black text-rose-800 tabular-nums">
-              {summary.totalDeductionsCents > 0 ? '− ' : ''}
+            <div className="text-2xl font-black text-amber-900 tabular-nums">
               {formatBrlFromCents(summary.totalDeductionsCents)}
             </div>
-            <div className="space-y-1 border-t border-rose-200/80 pt-2 text-[11px] text-rose-950/80 tabular-nums">
+            <div className="space-y-1 border-t border-amber-200/80 pt-2 text-[11px] text-amber-950/85 tabular-nums">
               {DEDUCTION_FIELDS.map((key) => (
                 <div key={key} className="flex items-center justify-between gap-1">
                   <span>{CASH_CLOSING_FIELD_LABELS[key]}:</span>
                   <strong className="font-bold">
-                    {summary.fields[key].totalCents > 0 ? '− ' : ''}
                     {formatBrlFromCents(summary.fields[key].totalCents)}
                   </strong>
                 </div>
@@ -598,7 +594,7 @@ export function CashClosingView({ selectedDate, onNotify }: CashClosingViewProps
             </div>
           </div>
 
-          {/* Total Final (Líquido) */}
+          {/* Total Geral do Caixa */}
           <div
             className={`rounded-xl border p-3.5 flex flex-col justify-between gap-2 ${
               isNegativeFinal
@@ -608,10 +604,10 @@ export function CashClosingView({ selectedDate, onNotify }: CashClosingViewProps
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wide text-white/85">
-                Total Final do Caixa
+                Total Geral do Caixa
               </span>
               <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-white">
-                Entradas − Deduções
+                Vendas + Contas/Fundo
               </span>
             </div>
             <div className="text-3xl font-black tracking-tight tabular-nums">
@@ -619,7 +615,7 @@ export function CashClosingView({ selectedDate, onNotify }: CashClosingViewProps
             </div>
             <div className="border-t border-white/15 pt-2 text-[11px] text-white/80 tabular-nums flex items-center justify-between">
               <span>{formatBrlFromCents(summary.totalPaymentsCents)}</span>
-              <span>−</span>
+              <span>+</span>
               <span>{formatBrlFromCents(summary.totalDeductionsCents)}</span>
             </div>
           </div>
@@ -654,18 +650,17 @@ export function CashClosingView({ selectedDate, onNotify }: CashClosingViewProps
         </div>
       </div>
 
-      {/* Bloco 2: Deduções (Conta Hóspede, Conta de Funcionário, Fundo de Caixa) */}
+      {/* Bloco 2: Contas e Fundo de Caixa (não contam como ganho do dia) */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-0.5">
           <div className="flex items-center gap-1.5">
-            <MinusCircle className="h-3.5 w-3.5 text-rose-600" />
+            <Info className="h-3.5 w-3.5 text-amber-700" />
             <h3 className="text-xs font-extrabold uppercase tracking-wider text-stone-600">
-              Deduções (Reduzem do Total)
+              Contas e Fundo de Caixa (Não contam como ganho do dia)
             </h3>
           </div>
-          <span className="text-xs font-bold text-rose-700 tabular-nums">
-            Total deduzido: {summary.totalDeductionsCents > 0 ? '− ' : ''}
-            {formatBrlFromCents(summary.totalDeductionsCents)}
+          <span className="text-xs font-bold text-amber-800 tabular-nums">
+            Subtotal: {formatBrlFromCents(summary.totalDeductionsCents)}
           </span>
         </div>
 

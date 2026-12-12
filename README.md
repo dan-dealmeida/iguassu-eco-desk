@@ -12,9 +12,7 @@ Sistema web de gestão operacional desenvolvido para a central da recepção do 
 
 > Assista ao tour completo pelas 6 áreas do painel (em modo demonstração):
 
-<video src="docs/iguassu_eco_hostel_demo.mp4" controls width="100%"></video>
-
-*(Caso o player inline não apareça no seu navegador, acesse o arquivo diretamente em [docs/iguassu_eco_hostel_demo.mp4](docs/iguassu_eco_hostel_demo.mp4).)*
+https://github.com/user-attachments/assets/3e6cfea1-c152-499f-bbb0-668b14165620
 
 ---
 

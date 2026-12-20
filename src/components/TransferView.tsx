@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
+  Calculator,
   Calendar as CalendarIcon,
   CalendarCheck2,
   Car,
@@ -33,6 +34,7 @@ import {
   type TransferItem,
 } from '../types/transfer'
 import { TransferSalesPanel } from './TransferSalesPanel'
+import { TransferPriceCalculatorModal } from './TransferPriceCalculatorModal'
 import {
   formatBrDate,
   formatBrDateWithWeekday,
@@ -122,6 +124,7 @@ export function TransferView({
   const [busyTransferId, setBusyTransferId] = useState<string | null>(null)
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
   const [lastCreatedTransfer, setLastCreatedTransfer] = useState<TransferItem | null>(null)
+  const [isCalculatorOpen, setIsCalculatorOpen] = useState(false)
 
   // Mantém a data padrão do formulário sincronizada ao navegar no calendário (quando não está editando)
   useEffect(() => {
@@ -407,31 +410,43 @@ export function TransferView({
             </div>
           </div>
 
-          {dayConfirmedTransfers.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() =>
-                void handleCopyText(
-                  `daily-${selectedDate}`,
-                  dailyWhatsappMessage,
-                  `Agenda do dia (${formatBrDate(selectedDate)}) copiada!`,
-                )
-              }
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white text-emerald-950 hover:bg-emerald-50 px-3.5 py-2 text-xs font-bold shadow-xs transition-colors cursor-pointer"
+              onClick={() => setIsCalculatorOpen(true)}
+              title="Consultar calculadora de preços de transfer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 px-2.5 py-1.5 text-xs font-medium text-emerald-100 hover:text-white transition-colors cursor-pointer"
             >
-              {copiedKey === `daily-${selectedDate}` ? (
-                <>
-                  <Check className="h-4 w-4 text-emerald-600" />
-                  Texto copiado!
-                </>
-              ) : (
-                <>
-                  <Copy className="h-4 w-4 text-emerald-700" />
-                  Copiar transfers do dia
-                </>
-              )}
+              <Calculator className="h-3.5 w-3.5" />
+              Preços
             </button>
-          )}
+
+            {dayConfirmedTransfers.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  void handleCopyText(
+                    `daily-${selectedDate}`,
+                    dailyWhatsappMessage,
+                    `Agenda do dia (${formatBrDate(selectedDate)}) copiada!`,
+                  )
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white text-emerald-950 hover:bg-emerald-50 px-3.5 py-2 text-xs font-bold shadow-xs transition-colors cursor-pointer"
+              >
+                {copiedKey === `daily-${selectedDate}` ? (
+                  <>
+                    <Check className="h-4 w-4 text-emerald-600" />
+                    Texto copiado!
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4 text-emerald-700" />
+                    Copiar transfers do dia
+                  </>
+                )}
+              </button>
+            )}
+          </div>
         </div>
 
         {isLoading ? (
@@ -1215,6 +1230,19 @@ export function TransferView({
           />
         </div>
       </div>
+
+      {isCalculatorOpen && (
+        <TransferPriceCalculatorModal
+          onClose={() => setIsCalculatorOpen(false)}
+          onApplyPrice={(calculatedTotal) => {
+            setPriceText(String(calculatedTotal).replace('.', ','))
+            onNotify(
+              'info',
+              `Valor ${formatBrlCurrency(calculatedTotal)} aplicado ao campo de preço.`,
+            )
+          }}
+        />
+      )}
     </div>
   )
 }

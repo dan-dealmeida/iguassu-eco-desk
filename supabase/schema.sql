@@ -253,9 +253,13 @@ create table if not exists public.notes (
   color text not null default 'yellow' check (color in ('yellow', 'emerald', 'sky', 'rose', 'stone')),
   pinned boolean not null default false,
   created_by text not null default '',
+  assigned_to text not null default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.notes
+  add column if not exists assigned_to text not null default '';
 
 comment on table public.notes is 'Notas simples e notas com checklist da recepção do Iguassu Eco Hostel.';
 

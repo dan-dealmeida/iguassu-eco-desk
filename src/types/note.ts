@@ -16,6 +16,7 @@ export interface ReceptionNote {
   color: NoteColor
   pinned: boolean
   created_by: string
+  assigned_to: string
   created_at?: string
   updated_at?: string
 }
@@ -116,4 +117,28 @@ export function getChecklistProgress(items: NoteChecklistItem[]): {
   const done = items.filter((item) => item.done).length
   const percent = total > 0 ? Math.round((done / total) * 100) : 0
   return { done, total, percent }
+}
+
+export const UNASSIGNED_FILTER = '__unassigned__'
+
+function normalizePersonKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+}
+
+export function filterNotesByAssignee(
+  notes: ReceptionNote[],
+  assigneeFilter: string,
+): ReceptionNote[] {
+  if (!assigneeFilter || assigneeFilter === 'all') {
+    return notes
+  }
+  if (assigneeFilter === UNASSIGNED_FILTER) {
+    return notes.filter((note) => note.assigned_to.trim().length === 0)
+  }
+  const targetKey = normalizePersonKey(assigneeFilter)
+  return notes.filter((note) => normalizePersonKey(note.assigned_to) === targetKey)
 }

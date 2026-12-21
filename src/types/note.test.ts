@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  UNASSIGNED_FILTER,
   cleanChecklistItems,
   createChecklistItem,
+  filterNotesByAssignee,
   getChecklistProgress,
   sortNotesForDisplay,
   type ReceptionNote,
@@ -39,6 +41,7 @@ describe('Notas da Recepção (Simples e com Check)', () => {
         color: 'yellow',
         pinned: false,
         created_by: 'Daniel',
+        assigned_to: 'Isabella',
         updated_at: '2026-11-28T10:00:00Z',
       },
       {
@@ -50,6 +53,7 @@ describe('Notas da Recepção (Simples e com Check)', () => {
         color: 'emerald',
         pinned: true,
         created_by: 'Isabella',
+        assigned_to: '',
         updated_at: '2026-11-27T10:00:00Z',
       },
       {
@@ -61,11 +65,16 @@ describe('Notas da Recepção (Simples e com Check)', () => {
         color: 'sky',
         pinned: false,
         created_by: 'Anaclara',
+        assigned_to: '  isabella ',
         updated_at: '2026-11-29T08:00:00Z',
       },
     ]
 
     const sorted = sortNotesForDisplay(notes)
     expect(sorted.map((n) => n.id)).toEqual(['2', '3', '1'])
+
+    expect(filterNotesByAssignee(sorted, 'all').map((n) => n.id)).toEqual(['2', '3', '1'])
+    expect(filterNotesByAssignee(sorted, 'Isabella').map((n) => n.id)).toEqual(['3', '1'])
+    expect(filterNotesByAssignee(sorted, UNASSIGNED_FILTER).map((n) => n.id)).toEqual(['2'])
   })
 })

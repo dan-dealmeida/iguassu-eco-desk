@@ -12,7 +12,7 @@ import {
 const LOCAL_NOTES_KEY = 'iguassu_eco_hostel_notes_v1'
 
 const NOTE_SELECT =
-  'id, title, note_type, content, items, color, pinned, created_by, created_at, updated_at'
+  'id, title, note_type, content, items, color, pinned, created_by, assigned_to, created_at, updated_at'
 
 interface RawNoteRow {
   id: string
@@ -23,6 +23,7 @@ interface RawNoteRow {
   color?: string | null
   pinned?: boolean | null
   created_by?: string | null
+  assigned_to?: string | null
   created_at?: string
   updated_at?: string
 }
@@ -46,6 +47,7 @@ function normalizeNoteRow(raw: RawNoteRow): ReceptionNote {
     color,
     pinned: Boolean(raw.pinned),
     created_by: raw.created_by ?? '',
+    assigned_to: raw.assigned_to ?? '',
     created_at: raw.created_at,
     updated_at: raw.updated_at,
   }
@@ -105,6 +107,7 @@ export async function createNote(input: ReceptionNoteInput): Promise<ReceptionNo
     color: input.color,
     pinned: Boolean(input.pinned),
     created_by: input.created_by.trim(),
+    assigned_to: input.assigned_to.trim(),
   }
 
   if (!supabase || !isSupabaseConfigured) {
@@ -145,6 +148,7 @@ export async function updateNote(
   if (patch.color !== undefined) payload.color = patch.color
   if (patch.pinned !== undefined) payload.pinned = Boolean(patch.pinned)
   if (patch.created_by !== undefined) payload.created_by = patch.created_by.trim()
+  if (patch.assigned_to !== undefined) payload.assigned_to = patch.assigned_to.trim()
 
   if (!supabase || !isSupabaseConfigured) {
     const current = readLocalNotes()

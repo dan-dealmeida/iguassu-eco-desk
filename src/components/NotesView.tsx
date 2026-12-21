@@ -10,13 +10,16 @@ import {
   StickyNote,
   Trash2,
   User,
+  UserCheck,
   X,
 } from 'lucide-react'
 import {
   NOTE_COLOR_MAP,
   NOTE_COLOR_OPTIONS,
+  UNASSIGNED_FILTER,
   cleanChecklistItems,
   createChecklistItem,
+  filterNotesByAssignee,
   getChecklistProgress,
   sortNotesForDisplay,
   type NoteChecklistItem,
@@ -67,11 +70,34 @@ export function NotesView({
   const [color, setColor] = useState<NoteColor>('yellow')
   const [pinned, setPinned] = useState(false)
   const [createdBy, setCreatedBy] = useState('')
+  const [assignedTo, setAssignedTo] = useState('')
+  const [assigneeFilter, setAssigneeFilter] = useState<string>('all')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [busyNoteId, setBusyNoteId] = useState<string | null>(null)
   const [inlineItemTextByNote, setInlineItemTextByNote] = useState<Record<string, string>>({})
 
   const sortedNotes = useMemo(() => sortNotesForDisplay(notes), [notes])
+
+  const assigneesInNotes = useMemo(() => {
+    const seen = new Map<string, string>()
+    for (const note of notes) {
+      const name = note.assigned_to.trim()
+      if (!name) continue
+      const key = name
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+      if (!seen.has(key)) {
+        seen.set(key, name)
+      }
+    }
+    return Array.from(seen.values()).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  }, [notes])
+
+  const visibleNotes = useMemo(
+    () => filterNotesByAssignee(sortedNotes, assigneeFilter),
+    [sortedNotes, assigneeFilter],
+  )
 
   const resetForm = () => {
     setEditingId(null)
@@ -82,6 +108,7 @@ export function NotesView({
     setColor('yellow')
     setPinned(false)
     setCreatedBy('')
+    setAssignedTo('')
   }
 
   const startEdit = (note: ReceptionNote) => {
@@ -94,6 +121,7 @@ export function NotesView({
     setColor(note.color)
     setPinned(note.pinned)
     setCreatedBy(note.created_by)
+    setAssignedTo(note.assigned_to)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -140,6 +168,7 @@ export function NotesView({
       color,
       pinned,
       created_by: createdBy.trim(),
+      assigned_to: assignedTo.trim(),
     }
 
     setIsSubmitting(true)
@@ -441,6 +470,20 @@ export function NotesView({
                 />
               </div>
 
+              {/* Responsável pela tarefa (opcional) */}
+              <div className="relative">
+                <UserCheck className="h-3.5 w-3.5 text-violet-700 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  list="notes-authors"
+                  value={assignedTo}
+                  onChange={(e) => setAssignedTo(e.target.value)}
+                  placeholder="Responsável (opcional)"
+                  maxLength={40}
+                  className="w-44 rounded-xl border border-black/15 bg-white/90 focus:bg-white pl-8 pr-2.5 py-1.5 text-xs text-stone-800 placeholder:text-stone-400 focus:border-violet-600 focus:outline-none"
+                />
+              </div>
+
               {/* Fixar no topo */}
               <button
                 type="button"
@@ -471,25 +514,80 @@ export function NotesView({
       {/* =====================================================================
           2. GRADE DE NOTAS
          ===================================================================== */}
+      {assigneesInNotes.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-stone-200 bg-white px-3 py-2 shadow-2xs">
+          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-500 mr-1">
+            <UserCheck className="h-3.5 w-3.5 text-violet-700" />
+            Responsável:
+          </span>
+          <button
+            type="button"
+            onClick={() => setAssigneeFilter('all')}
+            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+              assigneeFilter === 'all'
+                ? 'bg-stone-900 text-white'
+                : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+            }`}
+          >
+            Todos ({sortedNotes.length})
+          </button>
+          {assigneesInNotes.map((person) => {
+            const count = filterNotesByAssignee(sortedNotes, person).length
+            const isActive = assigneeFilter === person
+            return (
+              <button
+                key={person}
+                type="button"
+                onClick={() => setAssigneeFilter(person)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-violet-700 text-white'
+                    : 'bg-violet-50 text-violet-900 border border-violet-200 hover:bg-violet-100'
+                }`}
+              >
+                {person} ({count})
+              </button>
+            )
+          })}
+          {filterNotesByAssignee(sortedNotes, UNASSIGNED_FILTER).length > 0 && (
+            <button
+              type="button"
+              onClick={() => setAssigneeFilter(UNASSIGNED_FILTER)}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                assigneeFilter === UNASSIGNED_FILTER
+                  ? 'bg-stone-700 text-white'
+                  : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
+              }`}
+            >
+              Sem responsável ({filterNotesByAssignee(sortedNotes, UNASSIGNED_FILTER).length})
+            </button>
+          )}
+        </div>
+      )}
+
       {isLoading ? (
         <div className="rounded-2xl border border-stone-200 bg-white p-8 text-center text-xs text-stone-500">
           Carregando notas...
         </div>
-      ) : sortedNotes.length === 0 ? (
+      ) : visibleNotes.length === 0 ? (
         <div className="rounded-2xl border border-stone-200 bg-white p-10 text-center space-y-2">
           <div className="h-12 w-12 rounded-2xl bg-stone-100 text-stone-400 flex items-center justify-center mx-auto">
             <StickyNote className="h-6 w-6" />
           </div>
           <p className="text-sm font-bold text-stone-800">
-            Nenhuma nota criada ainda
+            {sortedNotes.length === 0
+              ? 'Nenhuma nota criada ainda'
+              : 'Nenhuma nota para este responsável'}
           </p>
           <p className="text-xs text-stone-500">
-            Use o formulário acima para criar uma nota simples ou uma lista com check.
+            {sortedNotes.length === 0
+              ? 'Use o formulário acima para criar uma nota simples ou uma lista com check.'
+              : 'Selecione outro filtro acima ou clique em "Todos".'}
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 items-start">
-          {sortedNotes.map((note) => {
+          {visibleNotes.map((note) => {
             const style = NOTE_COLOR_MAP[note.color] ?? NOTE_COLOR_MAP.yellow
             const isBusy = busyNoteId === note.id
             const progress =
@@ -525,6 +623,12 @@ export function NotesView({
                           </>
                         )}
                       </span>
+                      {note.assigned_to && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-violet-100 border border-violet-200 px-2 py-0.5 text-[10px] font-bold text-violet-900">
+                          <UserCheck className="h-2.5 w-2.5" />
+                          Resp.: {note.assigned_to}
+                        </span>
+                      )}
                     </div>
 
                     {note.title && (

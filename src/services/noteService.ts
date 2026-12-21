@@ -14,6 +14,14 @@ const LOCAL_NOTES_KEY = 'iguassu_eco_hostel_notes_v1'
 const NOTE_SELECT =
   'id, title, note_type, content, items, color, pinned, created_by, assigned_to, created_at, updated_at'
 
+const NOTE_SELECT_LEGACY =
+  'id, title, note_type, content, items, color, pinned, created_by, created_at, updated_at'
+
+function isMissingAssignedToColumnError(message?: string): boolean {
+  if (!message) return false
+  return message.toLowerCase().includes('assigned_to')
+}
+
 interface RawNoteRow {
   id: string
   title?: string | null
@@ -91,6 +99,20 @@ export async function fetchNotes(): Promise<ReceptionNote[]> {
     .order('pinned', { ascending: false })
     .order('updated_at', { ascending: false })
 
+  if (error && isMissingAssignedToColumnError(error.message)) {
+    const legacy = await supabase
+      .from('notes')
+      .select(NOTE_SELECT_LEGACY)
+      .order('pinned', { ascending: false })
+      .order('updated_at', { ascending: false })
+
+    if (legacy.error) {
+      throw new Error(`Erro ao carregar notas: ${legacy.error.message}`)
+    }
+
+    return sortNotesForDisplay(((legacy.data ?? []) as RawNoteRow[]).map(normalizeNoteRow))
+  }
+
   if (error) {
     throw new Error(`Erro ao carregar notas: ${error.message}`)
   }
@@ -128,6 +150,26 @@ export async function createNote(input: ReceptionNoteInput): Promise<ReceptionNo
     .insert(payload)
     .select(NOTE_SELECT)
     .single()
+
+  if (error && isMissingAssignedToColumnError(error.message)) {
+    if (payload.assigned_to) {
+      throw new Error(
+        'Coluna "assigned_to" ainda não existe no Supabase. Execute o ALTER TABLE no SQL Editor para salvar o responsável.',
+      )
+    }
+    const { assigned_to: _omit, ...legacyPayload } = payload
+    const legacy = await supabase
+      .from('notes')
+      .insert(legacyPayload)
+      .select(NOTE_SELECT_LEGACY)
+      .single()
+
+    if (legacy.error) {
+      throw new Error(`Erro ao criar nota: ${legacy.error.message}`)
+    }
+
+    return normalizeNoteRow(legacy.data as RawNoteRow)
+  }
 
   if (error) {
     throw new Error(`Erro ao criar nota: ${error.message}`)
@@ -172,6 +214,29 @@ export async function updateNote(
     .eq('id', id)
     .select(NOTE_SELECT)
     .single()
+
+  if (error && isMissingAssignedToColumnError(error.message)) {
+    const requestedAssignee =
+      typeof payload.assigned_to === 'string' ? payload.assigned_to : ''
+    if (requestedAssignee) {
+      throw new Error(
+        'Coluna "assigned_to" ainda não existe no Supabase. Execute o ALTER TABLE no SQL Editor para salvar o responsável.',
+      )
+    }
+    const { assigned_to: _omit, ...legacyPayload } = payload
+    const legacy = await supabase
+      .from('notes')
+      .update(legacyPayload)
+      .eq('id', id)
+      .select(NOTE_SELECT_LEGACY)
+      .single()
+
+    if (legacy.error) {
+      throw new Error(`Erro ao atualizar nota: ${legacy.error.message}`)
+    }
+
+    return normalizeNoteRow(legacy.data as RawNoteRow)
+  }
 
   if (error) {
     throw new Error(`Erro ao atualizar nota: ${error.message}`)
